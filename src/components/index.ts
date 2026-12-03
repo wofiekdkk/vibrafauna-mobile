@@ -6,3 +6,5 @@ export * from './SectionHeader';
 export * from './IncidentCard';
 export * from './EmptyState';
 export * from './LoadingState';
+export * from './FarmMap2D';
+export * from './CameraPlayerSurface';
