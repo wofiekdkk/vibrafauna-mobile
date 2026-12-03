@@ -1,21 +1,34 @@
 import { useMemo } from 'react';
-import { useConnectionStore, useIncidentStore, useSettingsStore } from '@/store';
-import { FarmOperationalStatus, RiskLevel } from '@/types';
+
+import {
+  useAnimalStore,
+  useCameraStore,
+  useConnectionStore,
+  useIncidentStore,
+  useNotificationStore,
+  useSensorStore,
+  useSettingsStore,
+} from '@/store';
+
+import {
+  FarmOperationalStatus,
+  RiskLevel
+} from '@/types';
 
 export function useDashboardMetrics() {
   const incidents = useIncidentStore((s) => s.incidents);
   const activities = useIncidentStore((s) => s.activities);
   const zones = useIncidentStore((s) => s.zones);
 
+  const animals = useAnimalStore((s) => s.animals);
+  const cameras = useCameraStore((s) => s.cameras);
+  const sensors = useSensorStore((s) => s.sensors);
+  const notifications = useNotificationStore((s) => s.notifications);
+
   const connectionStatus = useConnectionStore((s) => s.connectionStatus);
   const backendReachable = useConnectionStore((s) => s.backendReachable);
   const latencyMs = useConnectionStore((s) => s.latencyMs);
   const lastHeartbeatIso = useConnectionStore((s) => s.lastHeartbeatIso);
-  const camerasOnline = useConnectionStore((s) => s.camerasOnline);
-  const camerasTotal = useConnectionStore((s) => s.camerasTotal);
-  const sensorsOnline = useConnectionStore((s) => s.sensorsOnline);
-  const sensorsTotal = useConnectionStore((s) => s.sensorsTotal);
-  const animalsMonitored = useConnectionStore((s) => s.animalsMonitored);
   const perimeterIntegrityPercent = useConnectionStore((s) => s.perimeterIntegrityPercent);
 
   const demoMode = useSettingsStore((s) => s.demoMode);
@@ -25,10 +38,33 @@ export function useDashboardMetrics() {
     const activeIncidents = incidents.filter(
       (i) => i.status === 'active' || i.status === 'investigating'
     );
-    const unacknowledgedCount = activeIncidents.filter((i) => !i.acknowledged).length;
-    const activeIntrusionCount = activeIncidents.filter((i) => i.status === 'active').length;
+
+    const unacknowledgedCount = activeIncidents.filter(
+      (i) => !i.acknowledged
+    ).length;
+
+    const activeIntrusionCount = incidents.filter(
+      (i) => i.status === 'active'
+    ).length;
+
+    const camerasOnline = cameras.filter(
+      (c) => c.status !== 'offline'
+    ).length;
+
+    const camerasTotal = cameras.length;
+
+    const sensorsOnline = sensors.filter(
+      (s) => s.online
+    ).length;
+
+    const sensorsTotal = sensors.length;
+
+    const unreadNotificationsCount = notifications.filter(
+      (n) => !n.read
+    ).length;
 
     let currentRisk: RiskLevel = 'low';
+
     if (activeIncidents.some((i) => i.riskLevel === 'critical')) {
       currentRisk = 'critical';
     } else if (activeIncidents.some((i) => i.riskLevel === 'high')) {
@@ -40,6 +76,7 @@ export function useDashboardMetrics() {
     }
 
     let farmMonitoringStatus: FarmOperationalStatus = 'armed_optimal';
+
     if (activeIntrusionCount > 0) {
       farmMonitoringStatus = 'active_intrusion';
     } else if (activeIncidents.length > 0) {
@@ -59,11 +96,23 @@ export function useDashboardMetrics() {
       activeIncidents,
       unacknowledgedCount,
       activeIntrusionCount,
+      camerasOnline,
+      camerasTotal,
+      sensorsOnline,
+      sensorsTotal,
+      animalsMonitored: animals.length,
+      unreadNotificationsCount,
       currentRisk,
       farmMonitoringStatus,
       riskScore,
     };
-  }, [incidents]);
+  }, [
+    incidents,
+    cameras,
+    sensors,
+    animals,
+    notifications
+  ]);
 
   return {
     farmName,
@@ -72,15 +121,14 @@ export function useDashboardMetrics() {
     backendReachable,
     latencyMs,
     lastHeartbeatIso,
-    camerasOnline,
-    camerasTotal,
-    sensorsOnline,
-    sensorsTotal,
-    animalsMonitored,
     perimeterIntegrityPercent,
     incidents,
     activities,
     zones,
+    animals,
+    cameras,
+    sensors,
+    notifications,
     ...derived,
   };
 }
