@@ -19,3 +19,9 @@ npm-debug.*
 
 expo-env.d.ts
 # @end expo-cli
+# Local SDK migration and dependency repair backups
+app.sdk52-backup.json
+package.sdk52-backup.json
+package-lock.sdk52-backup.json
+dependency-repair-backup/
+sdk58-repair-backup/
