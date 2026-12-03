@@ -7,6 +7,8 @@ import { AppHeader, EmptyState, RiskBadge, SectionHeader } from '@/components';
 import { Colors, Radii, Spacing, Typography } from '@/constants';
 import { useNotificationStore, useSettingsStore } from '@/store';
 import { formatRelativeTime } from '@/utils/formatters';
+import { AlertCircle } from 'lucide-react-native';
+import { enablePushNotifications, scheduleLocalTestNotification } from '@/notifications';
 
 export default function NotificationsScreen() {
   const router = useRouter();
@@ -19,6 +21,36 @@ export default function NotificationsScreen() {
   const clear = useNotificationStore((s) => s.clearHistory);
   const testAlert = useNotificationStore((s) => s.triggerTestAlert);
   const unread = notifications.filter((n) => !n.read).length;
+
+  const handleLocalTest = async () => {
+    const alert = testAlert();
+
+    try {
+      await scheduleLocalTestNotification(
+        alert.title,
+        alert.message,
+        alert.incidentId,
+      );
+      Alert.alert('Local notification scheduled', 'This is a device-local DEMO test. It is not a real farm detection.');
+    } catch (error) {
+      Alert.alert(
+        'Notification unavailable',
+        error instanceof Error ? error.message : 'Unable to schedule a local notification.',
+      );
+    }
+  };
+
+  const handleEnablePush = async () => {
+    try {
+      const result = await enablePushNotifications();
+      Alert.alert('Device notification setup', result.message);
+    } catch (error) {
+      Alert.alert(
+        'Setup failed',
+        error instanceof Error ? error.message : 'Unable to configure notifications.',
+      );
+    }
+  };
 
   const confirmClear = () => Alert.alert('Clear notification history?', 'This removes the current local notification list. It does not delete incident records.', [
     { text: 'Cancel', style: 'cancel' },
@@ -33,22 +65,22 @@ export default function NotificationsScreen() {
           <View style={styles.bell}><Bell size={20} color={Colors.brand.emeraldBright} /></View>
           <View style={styles.flex}>
             <Text style={styles.title}>Notification centre</Text>
-            <Text style={styles.sub}>{unread} unread · {notifications.length} total notifications</Text>
+            <Text style={styles.sub}>{unread} unread Â· {notifications.length} total notifications</Text>
           </View>
           <Pressable onPress={markAll} disabled={unread === 0} style={[styles.iconButton, unread === 0 && styles.disabled]}><CheckCheck size={17} color={Colors.brand.emeraldBright} /></Pressable>
         </View>
         <View style={styles.actions}>
-          <Pressable onPress={() => testAlert()} style={styles.testButton}><Zap size={14} color="#FFFFFF" /><Text style={styles.testText}>Trigger demo test alert</Text></Pressable>
-          <Pressable onPress={confirmClear} disabled={notifications.length === 0} style={[styles.clearButton, notifications.length === 0 && styles.disabled]}><Trash2 size={14} color={Colors.status.highRiskSoft} /><Text style={styles.clearText}>Clear</Text></Pressable>
+          <Pressable onPress={handleLocalTest} style={styles.testButton}><Zap size={14} color="#FFFFFF" /><Text style={styles.testText}>Trigger demo test alert</Text></Pressable>
+          <Pressable onPress={handleEnablePush} style={styles.pushButton}><AlertCircle size={14} color="#FFFFFF" /><Text style={styles.testText}>Enable device notifications</Text></Pressable>`r`n          <Pressable onPress={confirmClear} disabled={notifications.length === 0} style={[styles.clearButton, notifications.length === 0 && styles.disabled]}><Trash2 size={14} color={Colors.status.highRiskSoft} /><Text style={styles.clearText}>Clear</Text></Pressable>
         </View>
         <SectionHeader title="Recent alerts" subtitle="Tap an alert to open its linked incident record" />
-        {notifications.length === 0 ? <EmptyState icon={<Bell size={26} color={Colors.brand.emeraldBright} />} title="No notifications" description="New development alerts will appear here when generated." actionLabel="Create test alert" onPressAction={() => testAlert()} /> : notifications.map((item) => (
+        {notifications.length === 0 ? <EmptyState icon={<Bell size={26} color={Colors.brand.emeraldBright} />} title="No notifications" description="New development alerts will appear here when generated." actionLabel="Create test alert" onPressAction={handleLocalTest} /> : notifications.map((item) => (
           <Pressable key={item.id} onPress={() => {
             markRead(item.id);
             router.push({ pathname: '/incident/[id]', params: { id: item.incidentId } });
           }} style={({ pressed }) => [styles.notification, !item.read && styles.unread, pressed && { opacity: 0.88 }]}>
             <View style={styles.notificationTop}>
-              <View style={styles.flex}><Text style={styles.notificationTitle}>{item.title}</Text><Text style={styles.time}>{formatRelativeTime(item.timestampIso)} · {item.zoneName}</Text></View>
+              <View style={styles.flex}><Text style={styles.notificationTitle}>{item.title}</Text><Text style={styles.time}>{formatRelativeTime(item.timestampIso)} Â· {item.zoneName}</Text></View>
               {!item.read ? <View style={styles.unreadDot} /> : <CheckCheck size={14} color={Colors.text.muted} />}
             </View>
             <Text style={styles.message}>{item.message}</Text>
@@ -77,6 +109,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 8 },
   testButton: { flex: 1, minHeight: 40, borderRadius: Radii.md, backgroundColor: Colors.brand.emeraldMuted, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   testText: { color: '#FFFFFF', fontSize: 11, fontWeight: Typography.weight.bold },
+  pushButton: { paddingHorizontal: 12, minHeight: 40, borderRadius: Radii.md, backgroundColor: Colors.brand.forest, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   clearButton: { paddingHorizontal: 14, minHeight: 40, borderRadius: Radii.md, borderWidth: 1, borderColor: Colors.status.highRiskBorder, flexDirection: 'row', alignItems: 'center', gap: 6 },
   clearText: { color: Colors.status.highRiskSoft, fontSize: 11, fontWeight: Typography.weight.bold },
   notification: { padding: Spacing.md, borderRadius: Radii.lg, backgroundColor: Colors.background.card, borderWidth: 1, borderColor: Colors.border.default, gap: 9 },
