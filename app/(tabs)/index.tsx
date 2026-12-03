@@ -39,6 +39,7 @@ import {
   useConnectionStore,
   useIncidentStore,
   useSettingsStore,
+  useNotificationStore,
 } from '@/store';
 import {
   calculatePercentage,
@@ -77,8 +78,7 @@ export default function DashboardScreen() {
     riskScore,
   } = useDashboardMetrics();
 
-  const unreadNotificationsCount = useSettingsStore((s) => s.unreadNotificationsCount);
-  const clearUnreadNotifications = useSettingsStore((s) => s.clearUnreadNotifications);
+  const unreadNotificationsCount = useNotificationStore((s) => s.notifications.filter((item) => !item.read).length);
   const setDemoMode = useSettingsStore((s) => s.setDemoMode);
   const hapticsEnabled = useSettingsStore((s) => s.hapticsEnabled);
 
@@ -132,8 +132,7 @@ export default function DashboardScreen() {
         unreadCount={unreadNotificationsCount}
         onPressNotifications={() => {
           triggerLightHaptic(hapticsEnabled);
-          clearUnreadNotifications();
-          router.push('/(tabs)/incidents');
+          router.push('/notifications');
         }}
         onPressDemoBadge={handleToggleDemoMode}
       />

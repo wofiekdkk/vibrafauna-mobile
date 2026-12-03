@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import {
   Activity,
   Camera,
@@ -48,6 +49,7 @@ import {
 import { TrackedAnimal, FarmCamera } from '@/types';
 
 export default function MonitorScreen() {
+  const router = useRouter();
   const farmName = useSettingsStore((s) => s.farmName);
   const demoMode = useSettingsStore((s) => s.demoMode);
 
@@ -61,6 +63,7 @@ export default function MonitorScreen() {
   const setSimulationSpeed = useAnimalStore((s) => s.setSimulationSpeed);
   const stepSimulationTick = useAnimalStore((s) => s.stepSimulationTick);
   const resetAnimals = useAnimalStore((s) => s.resetAnimals);
+  const setSimulationRunning = useAnimalStore((s) => s.setSimulationRunning);
 
   const cameras = useCameraStore((s) => s.cameras);
   const selectedCameraId = useCameraStore((s) => s.selectedCameraId);
@@ -82,7 +85,7 @@ export default function MonitorScreen() {
   const offlineSensors = sensors.length - onlineSensors;
 
   const onlineCameras = cameras.filter(
-    (camera) => camera.status !== 'offline'
+    (camera) => camera.status === 'online' || camera.status === 'alert_locked'
   ).length;
 
   // DEMO MODE: movement is generated locally by the existing animal store.
@@ -104,6 +107,10 @@ export default function MonitorScreen() {
     stepSimulationTick,
     pulseSensorReadings,
   ]);
+
+  useEffect(() => {
+    if (!demoMode) setSimulationRunning(false);
+  }, [demoMode, setSimulationRunning]);
 
   const handleAnimalSelect = (animal: TrackedAnimal | null) => {
     selectAnimal(animal?.id ?? null);
@@ -136,11 +143,7 @@ export default function MonitorScreen() {
       return;
     }
 
-    Alert.alert(
-      'Incident details',
-      `${incident.title}\n\nID: ${incident.id}\nZone: ${incident.zoneName}\nRisk: ${incident.riskLevel.toUpperCase()}\nConfidence: ${incident.confidencePercent}%`,
-      [{ text: 'Close' }]
-    );
+    router.push({ pathname: '/incident/[id]', params: { id: incident.id } });
   };
 
   const handleOpenCamera = (cameraId: string) => {
@@ -151,10 +154,7 @@ export default function MonitorScreen() {
     selectCamera(camera.id);
     selectAnimal(null);
 
-    Alert.alert(
-      camera.id,
-      `${camera.name}\n\nDEMO CAMERA — NOT CONNECTED\n\nThis camera has no live video stream in the standalone mobile application.`
-    );
+    router.push({ pathname: '/camera/[id]', params: { id: camera.id } });
   };
 
   const handleReset = () => {

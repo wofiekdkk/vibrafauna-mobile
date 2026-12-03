@@ -28,6 +28,9 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="notifications" options={{ headerShown: false }} />
+        <Stack.Screen name="incident/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="camera/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="+not-found" options={{ title: 'Route Not Found' }} />
       </Stack>
     </SafeAreaProvider>

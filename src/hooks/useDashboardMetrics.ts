@@ -48,7 +48,7 @@ export function useDashboardMetrics() {
     ).length;
 
     const camerasOnline = cameras.filter(
-      (c) => c.status !== 'offline'
+      (c) => c.status === 'online' || c.status === 'alert_locked'
     ).length;
 
     const camerasTotal = cameras.length;
