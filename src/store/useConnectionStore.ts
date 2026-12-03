@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { ConnectionStatus, FarmOperationalStatus } from '@/types';
+import type { ConnectionStatus, FarmOperationalStatus } from '@/types';
 import { INITIAL_DASHBOARD_SNAPSHOT } from '@/data';
 
 export interface ConnectionStoreState {
@@ -16,17 +16,17 @@ export interface ConnectionStoreState {
   animalsMonitored: number;
   perimeterIntegrityPercent: number;
   syncWithDemoMode: (isDemo: boolean) => void;
-  attemptLiveConnectionCheck: () => Promise<void>;
+  attemptLiveConnectionCheck: (url?: string, timeoutMs?: number) => Promise<void>;
   refreshTelemetryPulse: () => void;
 }
 
-export const useConnectionStore = create<ConnectionStoreState>((set, get) => ({
+export const useConnectionStore = create<ConnectionStoreState>((set) => ({
   connectionStatus: 'demo',
   farmMonitoringStatus: 'active_intrusion',
   backendReachable: false,
-  latencyMs: 18,
-  lastHeartbeatIso: new Date().toISOString(),
-  gatewayVersion: 'VF-EdgeOS v4.2.1-sim',
+  latencyMs: 0,
+  lastHeartbeatIso: '',
+  gatewayVersion: 'DEMO MODE — BACKEND NOT CONNECTED',
   camerasOnline: INITIAL_DASHBOARD_SNAPSHOT.camerasOnline,
   camerasTotal: INITIAL_DASHBOARD_SNAPSHOT.camerasTotal,
   sensorsOnline: INITIAL_DASHBOARD_SNAPSHOT.sensorsOnline,
@@ -34,44 +34,99 @@ export const useConnectionStore = create<ConnectionStoreState>((set, get) => ({
   animalsMonitored: INITIAL_DASHBOARD_SNAPSHOT.animalsMonitored,
   perimeterIntegrityPercent: INITIAL_DASHBOARD_SNAPSHOT.perimeterIntegrityPercent,
 
-  syncWithDemoMode: (isDemo: boolean) => {
-    if (isDemo) {
-      set({
-        connectionStatus: 'demo',
-        backendReachable: false,
-        latencyMs: 16,
-        gatewayVersion: 'VF-EdgeOS v4.2.1-sim (Demo Engine)',
-        lastHeartbeatIso: new Date().toISOString(),
-      });
-    } else {
-      set({
-        connectionStatus: 'disconnected',
-        backendReachable: false,
-        latencyMs: 0,
-        gatewayVersion: 'No Live Hardware Gateway Detected',
-        lastHeartbeatIso: new Date().toISOString(),
-      });
-    }
+  syncWithDemoMode: (isDemo) => {
+    set(isDemo
+      ? {
+          connectionStatus: 'demo',
+          backendReachable: false,
+          latencyMs: 0,
+          gatewayVersion: 'DEMO MODE — BACKEND NOT CONNECTED',
+          lastHeartbeatIso: '',
+        }
+      : {
+          connectionStatus: 'disconnected',
+          backendReachable: false,
+          latencyMs: 0,
+          gatewayVersion: 'No verified backend connection',
+          lastHeartbeatIso: '',
+        });
   },
 
-  attemptLiveConnectionCheck: async () => {
-    set({ connectionStatus: 'connecting' });
-    await new Promise((resolve) => setTimeout(resolve, 650));
-    if (get().connectionStatus === 'connecting') {
+  attemptLiveConnectionCheck: async (url, timeoutMs = 10000) => {
+    if (!url?.trim()) {
       set({
         connectionStatus: 'disconnected',
         backendReachable: false,
         latencyMs: 0,
+        gatewayVersion: 'No backend URL configured',
+        lastHeartbeatIso: '',
+      });
+      throw new Error('Enter a backend URL before testing the connection.');
+    }
+
+    const normalizedUrl = url.trim().replace(/\/+$/, '');
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    const startedAt = Date.now();
+
+    set({
+      connectionStatus: 'connecting',
+      backendReachable: false,
+      latencyMs: 0,
+      gatewayVersion: 'Testing configured backend…',
+      lastHeartbeatIso: '',
+    });
+
+    try {
+      const response = await fetch(`${normalizedUrl}/health`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Backend health check returned HTTP ${response.status}.`);
+      }
+
+      const elapsed = Date.now() - startedAt;
+      let version = 'Backend health check passed';
+
+      try {
+        const body = await response.json() as { version?: string; status?: string };
+        if (body.version) version = `Backend ${body.version}`;
+        else if (body.status) version = `Backend status: ${body.status}`;
+      } catch {
+        // A successful non-JSON health response is still a successful health check.
+      }
+
+      set({
+        connectionStatus: 'connected',
+        backendReachable: true,
+        latencyMs: elapsed,
+        gatewayVersion: version,
         lastHeartbeatIso: new Date().toISOString(),
       });
+    } catch (error) {
+      const message = error instanceof Error
+        ? error.name === 'AbortError'
+          ? `Connection test timed out after ${timeoutMs} ms.`
+          : error.message
+        : 'Unable to reach the configured backend.';
+
+      set({
+        connectionStatus: 'disconnected',
+        backendReachable: false,
+        latencyMs: 0,
+        gatewayVersion: message,
+        lastHeartbeatIso: '',
+      });
+      throw new Error(message);
+    } finally {
+      clearTimeout(timeout);
     }
   },
 
   refreshTelemetryPulse: () => {
-    const jitter = Math.floor(Math.random() * 7) - 3;
-    set((state) => ({
-      latencyMs: state.connectionStatus === 'demo' ? Math.max(11, 18 + jitter) : 0,
-      lastHeartbeatIso: new Date().toISOString(),
-    }));
+    // No synthetic heartbeat or latency: only a successful backend check updates these.
   },
 }));
