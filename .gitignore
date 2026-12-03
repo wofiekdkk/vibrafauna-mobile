@@ -25,3 +25,13 @@ package.sdk52-backup.json
 package-lock.sdk52-backup.json
 dependency-repair-backup/
 sdk58-repair-backup/
+
+node_modules/
+.expo/
+dist/
+web-build/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
