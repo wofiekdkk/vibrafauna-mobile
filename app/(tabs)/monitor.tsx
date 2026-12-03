@@ -36,6 +36,7 @@ import {
   useIncidentStore,
   useSensorStore,
   useSettingsStore,
+  useNotificationStore,
 } from '@/store';
 
 import {
@@ -52,6 +53,8 @@ export default function MonitorScreen() {
   const router = useRouter();
   const farmName = useSettingsStore((s) => s.farmName);
   const demoMode = useSettingsStore((s) => s.demoMode);
+  const setDemoMode = useSettingsStore((s) => s.setDemoMode);
+  const unreadCount = useNotificationStore((s) => s.notifications.filter((n) => !n.read).length);
 
   const animals = useAnimalStore((s) => s.animals);
   const selectedAnimalId = useAnimalStore((s) => s.selectedAnimalId);
@@ -186,7 +189,10 @@ export default function MonitorScreen() {
         farmName={farmName}
         subtitle="Farm Intelligence & Sensor Monitoring"
         demoMode={demoMode}
-        connectionStatus="demo"
+        connectionStatus={demoMode ? "demo" : "disconnected"}
+        unreadCount={unreadCount}
+        onPressNotifications={() => router.push("/notifications")}
+        onPressDemoBadge={() => setDemoMode(!demoMode)}
       />
 
       <ScrollView

@@ -12,6 +12,7 @@ export default function NotificationsScreen() {
   const router = useRouter();
   const farmName = useSettingsStore((s) => s.farmName);
   const demoMode = useSettingsStore((s) => s.demoMode);
+  const setDemoMode = useSettingsStore((s) => s.setDemoMode);
   const notifications = useNotificationStore((s) => s.notifications);
   const markRead = useNotificationStore((s) => s.markAsRead);
   const markAll = useNotificationStore((s) => s.markAllAsRead);
@@ -26,7 +27,7 @@ export default function NotificationsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <AppHeader farmName={farmName} subtitle="Alert centre & operator notifications" demoMode={demoMode} connectionStatus={demoMode ? 'demo' : 'disconnected'} unreadCount={unread} />
+      <AppHeader farmName={farmName} subtitle="Alert centre & operator notifications" demoMode={demoMode} connectionStatus={demoMode ? 'demo' : 'disconnected'} unreadCount={unread} onPressNotifications={markAll} onPressDemoBadge={() => setDemoMode(!demoMode)} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.summary}>
           <View style={styles.bell}><Bell size={20} color={Colors.brand.emeraldBright} /></View>

@@ -6,7 +6,7 @@ import { Filter, ShieldAlert } from 'lucide-react-native';
 import { AppHeader, EmptyState, IncidentCard, SectionHeader } from '@/components';
 import { Colors, Radii, Spacing, Typography } from '@/constants';
 import { useDashboardMetrics } from '@/hooks/useDashboardMetrics';
-import { useIncidentStore } from '@/store';
+import { useIncidentStore, useNotificationStore, useSettingsStore } from '@/store';
 import { IncidentFilterType } from '@/types';
 
 const FILTERS: { key: IncidentFilterType; label: string }[] = [
@@ -25,6 +25,8 @@ export default function IncidentsScreen() {
   const acknowledge = useIncidentStore((s) => s.acknowledgeIncident);
   const resolve = useIncidentStore((s) => s.resolveIncident);
   const reset = useIncidentStore((s) => s.resetDemoData);
+  const unreadCount = useNotificationStore((s) => s.notifications.filter((n) => !n.read).length);
+  const setDemoMode = useSettingsStore((s) => s.setDemoMode);
 
   const visible = useMemo(() => incidents.filter((item) => {
     if (filter === 'active') return item.status === 'active' || item.status === 'investigating';
@@ -44,7 +46,7 @@ export default function IncidentsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <AppHeader farmName={farmName} subtitle="Incident triage & event history" demoMode={demoMode} connectionStatus={connectionStatus} />
+      <AppHeader farmName={farmName} subtitle="Incident triage & event history" demoMode={demoMode} connectionStatus={connectionStatus} unreadCount={unreadCount} onPressNotifications={() => router.push('/notifications')} onPressDemoBadge={() => setDemoMode(!demoMode)} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
           <View style={styles.heroIcon}><ShieldAlert size={20} color={Colors.status.highRiskSoft} /></View>

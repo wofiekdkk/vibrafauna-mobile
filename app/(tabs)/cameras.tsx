@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { Camera, Radio, VideoOff } from 'lucide-react-native';
 import { AppHeader, CameraPlayerSurface, SectionHeader, StatusIndicator } from '@/components';
 import { Colors, Radii, Spacing, Typography } from '@/constants';
-import { useCameraStore, useSettingsStore } from '@/store';
+import { useCameraStore, useNotificationStore, useSettingsStore } from '@/store';
 import { FarmCamera } from '@/types';
 import { formatRelativeTime } from '@/utils/formatters';
 
@@ -34,10 +34,12 @@ export default function CamerasScreen() {
   const cameras = useCameraStore((s) => s.cameras);
   const farmName = useSettingsStore((s) => s.farmName);
   const demoMode = useSettingsStore((s) => s.demoMode);
+  const setDemoMode = useSettingsStore((s) => s.setDemoMode);
+  const unreadCount = useNotificationStore((s) => s.notifications.filter((n) => !n.read).length);
   const online = cameras.filter((c) => c.status === 'online' || c.status === 'alert_locked').length;
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <AppHeader farmName={farmName} subtitle="Optical & thermal perimeter camera matrix" demoMode={demoMode} connectionStatus={demoMode ? 'demo' : 'disconnected'} />
+      <AppHeader farmName={farmName} subtitle="Optical & thermal perimeter camera matrix" demoMode={demoMode} connectionStatus={demoMode ? 'demo' : 'disconnected'} unreadCount={unreadCount} onPressNotifications={() => router.push('/notifications')} onPressDemoBadge={() => setDemoMode(!demoMode)} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.summary}>
           <View style={styles.summaryIcon}><Camera size={19} color={Colors.brand.emeraldBright} /></View>
