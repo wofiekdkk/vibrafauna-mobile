@@ -4,10 +4,13 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import Constants from 'expo-constants';
 import { useSettingsStore } from '@/store/useSettingsStore';
+import { shouldDeliverNotification } from './notificationPreferences';
 import {
   deviceRegistrationProvider,
   type DeviceRegistrationStatus,
 } from './deviceRegistration';
+
+export { shouldDeliverNotification } from './notificationPreferences';
 
 export type NotificationPermissionStatus =
   | 'granted'
@@ -24,52 +27,6 @@ export interface PushRegistrationResult {
   status: DeviceRegistrationStatus | 'permission_denied' | 'unsupported';
   token?: string;
   message: string;
-}
-
-type NotificationSettings = ReturnType<typeof useSettingsStore.getState>;
-
-export function shouldDeliverNotification(
-  settings: NotificationSettings,
-  data: Record<string, unknown>,
-): boolean {
-  if (!settings.notificationsEnabled) return false;
-
-  const type = String(data.type ?? data.event_type ?? '').toLowerCase();
-  const category = String(data.category ?? '').toLowerCase();
-
-  if (type === 'local_test') return true;
-
-  if (
-    type === 'camera_status_update' ||
-    category === 'camera'
-  ) {
-    return settings.notifyCamera;
-  }
-
-  if (
-    type === 'incident_resolved' ||
-    category === 'resolution'
-  ) {
-    return settings.notifyResolution;
-  }
-
-  const risk = String(
-    data.riskLevel ?? data.risk_level ?? data.risk ?? '',
-  ).toLowerCase();
-
-  switch (risk) {
-    case 'critical':
-      return settings.notifyCritical;
-    case 'high':
-      return settings.notifyHigh;
-    case 'medium':
-      return settings.notifyMedium;
-    case 'low':
-      return settings.notifyLow;
-    default:
-      // Do not silently suppress unknown event formats.
-      return true;
-  }
 }
 
 Notifications.setNotificationHandler({

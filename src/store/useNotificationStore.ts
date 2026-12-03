@@ -16,7 +16,7 @@ export interface NotificationStoreState {
   resetNotifications: () => void;
 }
 
-const TEST_ANIMALS: Array<{
+const TEST_ANIMALS: {
   animalType: AnimalClass;
   animalLabel: string;
   riskLevel: RiskLevel;
@@ -25,7 +25,7 @@ const TEST_ANIMALS: Array<{
   incidentId: string;
   title: string;
   message: string;
-}> = [
+}[] = [
   {
     animalType: 'elephant',
     animalLabel: 'Elephant (Elephas maximus)',

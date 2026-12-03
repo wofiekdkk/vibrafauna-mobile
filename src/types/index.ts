@@ -167,7 +167,7 @@ export interface FarmZonePolygon {
     | 'ne_perimeter'
     | 'south_perimeter'
     | 'buffer';
-  worldPoints: Array<{ x: number; z: number }>;
+  worldPoints: { x: number; z: number }[];
   labelAnchor: { x: number; z: number };
   baseRisk: RiskLevel;
 }

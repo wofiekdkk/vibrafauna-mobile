@@ -89,7 +89,7 @@ export function mapToWorld(
  * Converts an array of world {x, z} vertices into an SVG Polygon points string.
  */
 export function worldPolygonToSvgPoints(
-  points: Array<{ x: number; z: number }>,
+  points: { x: number; z: number }[],
   bounds: WorldBoundsConfig = DEFAULT_WORLD_BOUNDS,
   viewport: MapViewportConfig = DEFAULT_MAP_VIEWPORT
 ): string {
@@ -155,7 +155,7 @@ export function formatAnimalClassLabel(animalClass: AnimalClass): string {
   }
 }
 
-export const FARM_BOUNDARY_WORLD: Array<{ x: number; z: number }> = [
+export const FARM_BOUNDARY_WORLD: { x: number; z: number }[] = [
   { x: -230, z: -180 },
   { x: 230, z: -180 },
   { x: 230, z: 180 },

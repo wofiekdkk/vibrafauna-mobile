@@ -141,7 +141,6 @@ export class RealtimeWebSocketClient {
     socket.onopen = () => {
       if (this.socket !== socket) return;
 
-      this.reconnectAttempts = 0;
       this.lastMessageAt = Date.now();
       this.setState('connected');
       this.startHeartbeat();
