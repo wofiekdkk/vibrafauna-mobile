@@ -127,7 +127,7 @@ export default function RootLayout() {
 
     const interval = setInterval(() => {
       void poll();
-    }, 500);
+    }, 250);
 
     const appStateSubscription = AppState.addEventListener(
       'change',
