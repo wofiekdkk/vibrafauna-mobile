@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import type { NotificationResponse } from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
@@ -6,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { Colors } from '@/constants';
 import { useConnectionStore, useSettingsStore } from '@/store';
+import { applySimulatorSnapshot } from '@/api/simulatorSync';
 import {
   addNotificationReceivedListener,
   addNotificationResponseListener,
@@ -20,16 +22,138 @@ export default function RootLayout() {
 
   const hydrateSettings = useSettingsStore((s) => s.hydrateSettings);
   const demoMode = useSettingsStore((s) => s.demoMode);
+  const localBackendUrl = useSettingsStore((s) => s.localBackendUrl);
+  const remoteBackendUrl = useSettingsStore((s) => s.remoteBackendUrl);
+  const connectionMode = useSettingsStore((s) => s.connectionMode);
+  const refreshIntervalSec = useSettingsStore((s) => s.refreshIntervalSec);
   const syncWithDemoMode = useConnectionStore((s) => s.syncWithDemoMode);
 
+  const [settingsHydrated, setSettingsHydrated] = useState(false);
+
   useEffect(() => {
-    void hydrateSettings();
+    let active = true;
+
+    void hydrateSettings().finally(() => {
+      if (active) setSettingsHydrated(true);
+    });
+
     void configureNotificationChannels();
+
+    return () => {
+      active = false;
+    };
   }, [hydrateSettings]);
 
   useEffect(() => {
+    if (!settingsHydrated) return;
     syncWithDemoMode(demoMode);
-  }, [demoMode, syncWithDemoMode]);
+  }, [demoMode, settingsHydrated, syncWithDemoMode]);
+
+  useEffect(() => {
+    if (!settingsHydrated || demoMode) return;
+
+    const selectedUrl = connectionMode === 'local'
+      ? localBackendUrl
+      : connectionMode === 'remote'
+        ? remoteBackendUrl
+        : localBackendUrl.trim() || remoteBackendUrl;
+
+    const baseUrl = selectedUrl.trim().replace(/\/+$/, '');
+
+    if (!baseUrl) {
+      useConnectionStore.setState({
+        connectionStatus: 'disconnected',
+        backendReachable: false,
+        gatewayVersion: 'No simulator URL configured',
+      });
+      return;
+    }
+
+    let active = true;
+    let inFlight = false;
+    let controller: AbortController | null = null;
+
+    const poll = async () => {
+      if (!active || AppState.currentState !== 'active' || inFlight) return;
+
+      inFlight = true;
+      controller = new AbortController();
+      const startedAt = Date.now();
+      const timeout = setTimeout(() => controller?.abort(), 10000);
+
+      try {
+        const response = await fetch(`${baseUrl}/api/mobile/snapshot`, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error(
+            response.status === 503
+              ? 'Simulator dashboard has not published data yet.'
+              : `Simulator snapshot returned HTTP ${response.status}.`,
+          );
+        }
+
+        const payload: unknown = await response.json();
+
+        if (active) {
+          applySimulatorSnapshot(payload, Date.now() - startedAt);
+        }
+      } catch (error) {
+        if (active) {
+          const message = error instanceof Error
+            ? error.name === 'AbortError'
+              ? 'Simulator request timed out.'
+              : error.message
+            : 'Unable to reach simulator.';
+
+          useConnectionStore.setState({
+            connectionStatus: 'disconnected',
+            backendReachable: false,
+            gatewayVersion: message,
+          });
+        }
+      } finally {
+        clearTimeout(timeout);
+        controller = null;
+        inFlight = false;
+      }
+    };
+
+    void poll();
+
+    const interval = setInterval(() => {
+      void poll();
+    }, 1000);
+
+    const appStateSubscription = AppState.addEventListener(
+      'change',
+      (nextState) => {
+        if (nextState === 'active') {
+          void poll();
+        } else {
+          controller?.abort();
+        }
+      },
+    );
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+      appStateSubscription.remove();
+      controller?.abort();
+    };
+  }, [
+    settingsHydrated,
+    demoMode,
+    localBackendUrl,
+    remoteBackendUrl,
+    connectionMode,
+    refreshIntervalSec,
+  ]);
 
   useEffect(() => {
     let active = true;
