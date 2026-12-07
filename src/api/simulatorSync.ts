@@ -570,6 +570,15 @@ export function applySimulatorSnapshot(payload: unknown, latencyMs: number): voi
     ...perimeterIncidents,
   ];
 
+  // Allow a fresh notification if the same animal leaves the perimeter radius
+  // and later approaches again; keep one alert per continuous approach.
+  const activePerimeterIds = new Set(perimeterIncidents.map((incident) => incident.id));
+  for (const id of [...seenEventIds]) {
+    if (id.startsWith('SIM-WILDLIFE-PERIMETER-') && !activePerimeterIds.has(id)) {
+      seenEventIds.delete(id);
+    }
+  }
+
   const currentIncidents = useIncidentStore.getState().incidents;
   const oldSimulatorIncidents = firstSnapshotReceived
     ? currentIncidents.filter((incident) =>
@@ -622,7 +631,12 @@ export function applySimulatorSnapshot(payload: unknown, latencyMs: number): voi
 
   for (const incident of incidentsFromFeed) {
     if (!seenEventIds.has(incident.id)) {
-      if (firstSnapshotReceived) {
+      // Do not suppress wildlife already close to the fence when the app first connects.
+      // Existing confirmed-intrusion startup suppression remains unchanged.
+      if (
+        firstSnapshotReceived ||
+        incident.id.startsWith('SIM-WILDLIFE-PERIMETER-')
+      ) {
         newWildlifeIncidents.push(incident);
       }
       seenEventIds.add(incident.id);
