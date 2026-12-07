@@ -99,7 +99,22 @@ function nearestId<T>(
 function animalClass(kind: string): AnimalClass {
   if (kind === 'cow') return 'cow';
   if (kind === 'deer') return 'deer';
+  if (kind === 'wild_boar' || kind === 'boar') return 'wild_boar';
+  if (kind === 'elephant') return 'elephant';
   return 'other_wildlife';
+}
+
+function speciesLabel(kind: string): string {
+  const labels: Record<string, string> = {
+    cow: 'Cattle',
+    deer: 'Deer',
+    wild_boar: 'Wild Boar',
+    boar: 'Wild Boar',
+    elephant: 'Elephant',
+    lion: 'Lion',
+    fox: 'Fox',
+  };
+  return labels[kind] ?? kind.replace(/[_-]+/g, ' ').replace(/\\b\\w/g, (letter) => letter.toUpperCase());
 }
 
 function movementState(behavior: string): AnimalMovementState {
@@ -137,8 +152,8 @@ function mapAnimals(
 
     return {
       id: `SIM-${id}`,
-      label: `${kind === 'cow' ? 'Cow' : kind === 'deer' ? 'Deer' : 'Fox'} ${id}`,
-      speciesName: kind === 'cow' ? 'Cattle' : kind === 'deer' ? 'Deer' : 'Fox',
+      label: `${speciesLabel(kind)} ${id}`,
+      speciesName: speciesLabel(kind),
       animalClass: animalClass(kind),
       position: { x, y: 0, z },
       velocity: {
@@ -243,8 +258,8 @@ function mapCameras(
       name: stringValue(item.name, id),
       zone,
       sectorCode: details.sectorCode,
-      // The simulator publishes camera definitions, not camera health or video.
-      status: 'standby',
+      // A camera definition is only a virtual viewpoint; no physical device or stream is connected.
+      status: 'offline',
       associatedSensorId: nearestId(
         x, z, sensors,
         (sensor) => sensor.id,
@@ -261,7 +276,7 @@ function mapCameras(
       rangeMeters: numberValue(item.range),
       resolutionSpec: '320 x 180 simulator render',
       thermalCapable: false,
-      streamProtocol: 'SIMULATOR_JPEG',
+      streamProtocol: 'DEMO_DISCONNECTED',
       webrtcEndpoint: '',
     };
   });
@@ -369,11 +384,14 @@ function parseWildlifeEvent(
 }
 function mapNotification(incident: Incident): AppNotificationItem {
   const animalType: AnimalClass = incident.animalClass ?? 'other_wildlife';
+  const isPerimeter = incident.id.startsWith('SIM-WILDLIFE-PERIMETER-');
 
   return {
     id: `NOTIF-${incident.id}`,
-    title: 'Wildlife intrusion detected',
-    message: `${incident.species} reported near ${incident.zoneName}. ${incident.notes}`,
+    title: isPerimeter ? 'Wildlife near fence' : 'Wildlife intrusion detected',
+    message: isPerimeter
+      ? `${incident.species} detected near the ${incident.zoneName} fence. No farm entry has been confirmed.`
+      : `${incident.species} reported near ${incident.zoneName}. ${incident.notes}`,
     animalType,
     animalLabel: incident.species,
     riskLevel: incident.riskLevel,
@@ -389,6 +407,7 @@ function mapNotification(incident: Incident): AppNotificationItem {
 async function scheduleWildlifeNotification(incident: Incident): Promise<void> {
   const settings = useSettingsStore.getState();
   const riskLevel = notificationRisk(incident.riskLevel);
+  const isPerimeter = incident.id.startsWith('SIM-WILDLIFE-PERIMETER-');
 
   if (!shouldDeliverNotification(settings, {
     type: 'simulator_wildlife',
@@ -403,11 +422,15 @@ async function scheduleWildlifeNotification(incident: Incident): Promise<void> {
 
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: 'VibraFauna: Wildlife detected',
-        body: `${incident.species} detected near ${incident.zoneName}. Risk: ${incident.riskLevel}.`,
+        title: isPerimeter
+          ? 'VibraFauna: Wildlife near fence'
+          : 'VibraFauna: Wildlife intrusion',
+        body: isPerimeter
+          ? `${incident.species} detected near the ${incident.zoneName} fence. No entry confirmed. Sensor: ${incident.sensorNodeId}.`
+          : `${incident.species} detected near ${incident.zoneName}. Risk: ${incident.riskLevel}.`,
         sound: settings.notificationSound ? 'default' : undefined,
         data: {
-          type: 'simulator_wildlife',
+          type: isPerimeter ? 'simulator_perimeter' : 'simulator_wildlife',
           incidentId: incident.id,
           riskLevel,
         },
@@ -488,12 +511,70 @@ export function applySimulatorSnapshot(payload: unknown, latencyMs: number): voi
     }
   }
 
-  const incidentsFromFeed = [...incidentMap.values()];
+  // Create a separate warning for wildlife that is close to the fence, even when
+  // it has not crossed into the farm. This also catches manually selected
+  // "approach fence" simulations, whose stage becomes "perimeter".
+  const perimeterIncidents: Incident[] = rawAnimalList
+    .filter((raw) => {
+      const item = record(raw);
+      const stage = stringValue(item.intrusionStage).toLowerCase();
+      return item.nearPerimeter === true || stage === 'perimeter';
+    })
+    .map((raw) => {
+      const item = record(raw);
+      const sourceId = stringValue(item.id, 'unknown');
+      const animal = animals.find((entry) => entry.id === `SIM-${sourceId}`);
+      if (!animal || animal.animalClass === 'cow') return null;
+      const details = zoneDetails(animal.zone);
+      const id = `SIM-WILDLIFE-PERIMETER-${sourceId}`;
+      const stage = stringValue(item.intrusionStage).toLowerCase();
+      return {
+        id,
+        title: `${animal.speciesName} near fence`,
+        species: animal.speciesName,
+        speciesCategory: animal.animalClass === 'deer'
+          ? 'cervid_deer'
+          : animal.animalClass === 'wild_boar'
+            ? 'feral_boar'
+            : animal.animalClass === 'elephant'
+              ? 'elephant'
+              : 'other_wildlife',
+        animalId: animal.id,
+        animalClass: animal.animalClass,
+        zoneName: animal.zone,
+        sectorCode: details.sectorCode,
+        riskLevel: 'moderate' as RiskLevel,
+        status: 'active' as const,
+        confidencePercent: 0,
+        seismicPeakMmPerSec: 0,
+        acousticDecibels: 0,
+        detectedAtIso: animal.detectionTimestampIso,
+        lastUpdateIso: publishedAt,
+        sensorNodeId: animal.associatedSensorId,
+        cameraRefId: animal.associatedCameraId,
+        estimatedCount: 1,
+        directionVector: 'Approaching or monitoring the fence',
+        notes: stage === 'perimeter'
+          ? `${animal.speciesName} reached the fence approach point. No crossing or farm entry has been confirmed.`
+          : `${animal.speciesName} detected within the simulator fence-proximity radius. No crossing or farm entry has been confirmed.`,
+        acknowledged: false,
+        reviewed: false,
+        coordinates: animal.position,
+        movementHistory: animal.trail,
+      } satisfies Incident;
+    })
+    .filter((incident): incident is Incident => incident !== null);
+
+  const incidentsFromFeed = [
+    ...incidentMap.values(),
+    ...perimeterIncidents,
+  ];
 
   const currentIncidents = useIncidentStore.getState().incidents;
   const oldSimulatorIncidents = firstSnapshotReceived
     ? currentIncidents.filter((incident) =>
-        incident.id.startsWith('SIM-INTRUSION-')
+        (incident.id.startsWith('SIM-INTRUSION-') ||
+        incident.id.startsWith('SIM-WILDLIFE-PERIMETER-'))
       )
     : [];
 
@@ -573,7 +654,10 @@ export function applySimulatorSnapshot(payload: unknown, latencyMs: number): voi
 
   const currentNotifications = useNotificationStore.getState().notifications;
   const existingSimulatorNotifications = firstSnapshotReceived
-    ? currentNotifications.filter((item) => item.id.startsWith('NOTIF-SIM-INTRUSION-'))
+    ? currentNotifications.filter((item) =>
+      item.id.startsWith('NOTIF-SIM-INTRUSION-') ||
+      item.id.startsWith('NOTIF-SIM-WILDLIFE-PERIMETER-')
+    )
     : [];
 
   const notificationMap = new Map<string, AppNotificationItem>();
@@ -587,7 +671,10 @@ export function applySimulatorSnapshot(payload: unknown, latencyMs: number): voi
 
   useNotificationStore.setState({
     notifications: [...notificationMap.values(), ...(firstSnapshotReceived
-      ? currentNotifications.filter((item) => !item.id.startsWith('NOTIF-SIM-INTRUSION-'))
+      ? currentNotifications.filter((item) =>
+        !item.id.startsWith('NOTIF-SIM-INTRUSION-') &&
+        !item.id.startsWith('NOTIF-SIM-WILDLIFE-PERIMETER-')
+      )
       : [])],
   });
 
