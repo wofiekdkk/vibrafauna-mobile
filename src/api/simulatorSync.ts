@@ -114,7 +114,7 @@ function speciesLabel(kind: string): string {
     lion: 'Lion',
     fox: 'Fox',
   };
-  return labels[kind] ?? kind.replace(/[_-]+/g, ' ').replace(/\\b\\w/g, (letter) => letter.toUpperCase());
+  return labels[kind] ?? kind.replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function movementState(behavior: string): AnimalMovementState {
