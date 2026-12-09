@@ -6,7 +6,7 @@ import { useConnectionStore } from '@/store/useConnectionStore';
 import { useHardwareTelemetryStore } from '@/store/useHardwareTelemetryStore';
 
 type Imu = { online?: boolean; ax: number; ay: number; az: number; gx: number; gy: number; gz: number; temperature: number };
-type SensorPayload = { connected?: boolean; sensor1?: Imu; sensor2?: Imu; vibration?: number | null; timestamp?: string | null };
+type SensorPayload = { connected?: boolean; sensor1?: Imu; sensor2?: Imu; vibration?: number | boolean | null; timestamp?: string | null };
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -16,6 +16,11 @@ Notifications.setNotificationHandler({
 });
 
 const MOVEMENT_THRESHOLD_G = 0.01;
+const isImu = (value: unknown): value is Imu => {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  return ['ax', 'ay', 'az', 'gx', 'gy', 'gz'].every((key) => Number.isFinite(Number(v[key])));
+};
 const magnitudeDelta = (a: Imu, b: Imu) => Math.hypot(a.ax-b.ax, a.ay-b.ay, a.az-b.az);
 const classify = (delta: number, vibration: boolean, combined: boolean) => {
   if (delta >= 0.65 || combined) return { risk: 'critical' as const, color: 'BLACK', label: 'CRITICAL' };
@@ -32,7 +37,7 @@ export function HardwareMonitor() {
   const setTelemetry = useHardwareTelemetryStore((s) => s.setTelemetry);
 
   useEffect(() => {
-    if (!endpoint || endpoint.includes('.local:8443')) return;
+    if (!endpoint) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let previous: { one?: Imu; two?: Imu; vibration?: number | null } = {};
@@ -66,15 +71,15 @@ export function HardwareMonitor() {
 
     const poll = async () => {
       try {
-        const base = endpoint.replace(/\/+$/, '');
+        const base = endpoint.trim().replace(/\/+$/, '');
         const response = await fetch(base + '/api/sensors');
         if (!response.ok) throw new Error('HTTP ' + response.status);
         const data = await response.json() as SensorPayload;
         if (stopped) return;
-        const one = data.sensor1?.online ? data.sensor1 : undefined;
-        const two = data.sensor2?.online ? data.sensor2 : undefined;
-        const vibrationValue = data.vibration == null ? null : Number(data.vibration);
-        const connected = data.connected === true && (!!one || !!two || vibrationValue !== null);
+        const one = isImu(data.sensor1) && data.sensor1.online !== false ? data.sensor1 : undefined;
+        const two = isImu(data.sensor2) && data.sensor2.online !== false ? data.sensor2 : undefined;
+        const vibrationValue = data.vibration == null ? null : (data.vibration === true ? 1 : data.vibration === false ? 0 : Number(data.vibration));
+        const connected = data.connected === true || !!one || !!two || vibrationValue !== null;
         setConnection(connected);
         setTelemetry({ connected, sensor1: one ?? null, sensor2: two ?? null, vibration: vibrationValue, updatedAt: data.timestamp ?? new Date().toISOString() });
         const d1 = one && previous.one ? magnitudeDelta(one, previous.one) : 0;
@@ -93,7 +98,7 @@ export function HardwareMonitor() {
           setTelemetry({ connected: false, sensor1: null, sensor2: null, vibration: null, updatedAt: new Date().toISOString() });
         }
       }
-      if (!stopped && AppState.currentState === 'active') timer = setTimeout(poll, 250);
+      if (!stopped && AppState.currentState === 'active') timer = setTimeout(poll, 500);
     };
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active' && !timer) void poll();
