@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   AppHeader,
@@ -16,6 +16,7 @@ export default function SettingsPlaceholderScreen() {
   const hapticsEnabled = useSettingsStore((s) => s.hapticsEnabled);
   const autoDeterrentArmed = useSettingsStore((s) => s.autoDeterrentArmed);
   const backendEndpoint = useSettingsStore((s) => s.backendEndpoint);
+  const setBackendEndpoint = useSettingsStore((s) => s.setBackendEndpoint);
   const setDemoMode = useSettingsStore((s) => s.setDemoMode);
   const toggleNotifications = useSettingsStore((s) => s.toggleNotifications);
   const toggleHaptics = useSettingsStore((s) => s.toggleHaptics);
@@ -65,6 +66,21 @@ export default function SettingsPlaceholderScreen() {
             sublabel={`Endpoint: ${backendEndpoint}`}
           />
           <Text style={styles.metaText}>Gateway Runtime: {gatewayVersion}</Text>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.rowTitle}>ERI Backend LAN Address</Text>
+          <Text style={styles.rowSubtitle}>Enter your PC IPv4 address and port 8000. Phone and PC must use the same Wi-Fi.</Text>
+          <TextInput
+            value={backendEndpoint}
+            onChangeText={setBackendEndpoint}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            placeholder="http://192.168.1.10:8000"
+            placeholderTextColor={Colors.text.muted}
+            style={styles.endpointInput}
+          />
         </View>
 
         <SectionHeader
@@ -181,6 +197,7 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: Colors.border.subtle,
   },
+  endpointInput: { backgroundColor: Colors.background.secondary, color: Colors.text.primary, borderWidth: 1, borderColor: Colors.border.default, borderRadius: Radii.md, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13 },
   metaText: {
     fontSize: 11,
     color: Colors.text.muted,
