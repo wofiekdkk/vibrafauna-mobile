@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radii } from '@/constants';
 import { useNotificationStore } from '@/store';
@@ -7,6 +7,18 @@ import { useNotificationStore } from '@/store';
 export default function HardwareAlertsScreen() {
   const notifications = useNotificationStore((s) => s.notifications).filter((n) => !n.isDemoAlert);
   const markAsRead = useNotificationStore((s) => s.markAsRead);
+  const addHardwareAlert = useNotificationStore((s) => s.addHardwareAlert);
+
+  const sendTestAlert = () => {
+    const now = new Date().toISOString();
+    addHardwareAlert({
+      id: 'ERI-TEST-' + Date.now(),
+      title: 'YELLOW MOVEMENT TEST',
+      message: 'Test alert from VibraFauna Expo Go. The Alerts screen is working.',
+      riskLevel: 'moderate',
+      timestampIso: now,
+    });
+  };
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -14,12 +26,15 @@ export default function HardwareAlertsScreen() {
         <Text style={styles.brand}>VIBRAFAUNA</Text>
         <Text style={styles.title}>Movement alerts</Text>
         <Text style={styles.count}>{notifications.length} alerts</Text>
+        <Pressable onPress={sendTestAlert} style={styles.testButton}>
+          <Text style={styles.testButtonText}>＋  Send test alert</Text>
+        </Pressable>
       </View>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {notifications.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>No movement detected</Text>
-            <Text style={styles.emptyText}>Physical sensor alerts will appear here when the MPU6050 or SW-420 detects activity.</Text>
+            <Text style={styles.emptyText}>Move either MPU6050 or trigger the SW-420 vibration sensor. New physical sensor alerts will appear here.</Text>
           </View>
         ) : notifications.map((item) => {
           const critical = item.riskLevel === 'critical';
@@ -28,14 +43,14 @@ export default function HardwareAlertsScreen() {
           const color = critical ? '#FFFFFF' : high ? '#F87171' : moderate ? '#FBBF24' : '#34D399';
           const label = critical ? 'BLACK · CRITICAL' : high ? 'RED · HIGH' : moderate ? 'YELLOW · MOVEMENT' : 'GREEN · SLIGHT';
           return (
-            <View key={item.id} onTouchEnd={() => markAsRead(item.id)} style={[styles.card, { borderLeftColor: critical ? '#000000' : color, backgroundColor: critical ? '#171717' : Colors.background.card }]}>
+            <Pressable key={item.id} onPress={() => markAsRead(item.id)} style={[styles.card, { borderLeftColor: critical ? '#000000' : color, backgroundColor: critical ? '#171717' : Colors.background.card }]}>
               <View style={styles.row}>
                 <Text style={[styles.level, { color }]}>{label}</Text>
                 <Text style={styles.time}>{new Date(item.timestampIso).toLocaleTimeString()}</Text>
               </View>
               <Text style={styles.message}>{item.message}</Text>
-              <Text style={styles.sensor}>{item.title.replace(/^(BLACK|RED|YELLOW|GREEN)\s*/, '')}</Text>
-            </View>
+              <Text style={styles.sensor}>{item.title.replace(/^(BLACK|RED|YELLOW|GREEN)\\s*/, '')}</Text>
+            </Pressable>
           );
         })}
       </ScrollView>
@@ -48,6 +63,8 @@ const styles = StyleSheet.create({
   brand: { color: '#5EEAD4', fontSize: 11, fontWeight: '900', letterSpacing: 2 },
   title: { color: Colors.text.primary, fontSize: 25, fontWeight: '800', marginTop: 3 },
   count: { color: Colors.text.muted, fontSize: 11, marginTop: 4 },
+  testButton: { marginTop: 14, alignSelf: 'flex-start', backgroundColor: '#0F766E', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 },
+  testButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
   content: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xxxl, gap: 10 },
   empty: { backgroundColor: Colors.background.card, borderWidth: 1, borderColor: Colors.border.default, borderRadius: Radii.lg, padding: 20, gap: 5 },
   emptyTitle: { color: Colors.text.primary, fontSize: 15, fontWeight: '800' },
