@@ -40,7 +40,7 @@ export function HardwareMonitor() {
   const startleResponseEnabled = useSettingsStore((s) => s.startleResponseEnabled);
   const consumeGateTrigger = useSettingsStore((s) => s.consumeGateExitDemoTrigger);
   const addGateAlert = useNotificationStore((s) => s.addHardwareAlert);
-  const positions = useSensorPlacementStore((s) => s.positions);
+
 
   useEffect(() => {
     if (!endpoint) return;
@@ -95,7 +95,8 @@ export function HardwareMonitor() {
         const combined = vibration && anyMpu;
         const stamp = data.timestamp || new Date().toISOString();
         if (gateDemoArmed) {
-          const gateSensor = d1 >= MOVEMENT_THRESHOLD_G && positions.mpu1.z >= 35 ? 'MPU6050-1' : d2 >= MOVEMENT_THRESHOLD_G && positions.mpu2.z >= 35 ? 'MPU6050-2' : vibration && previous.vibration !== 1 && positions.sw420.z >= 35 ? 'SW-420' : null;
+          const gatePositions = useSensorPlacementStore.getState().positions;
+          const gateSensor = d1 >= MOVEMENT_THRESHOLD_G && gatePositions.mpu1.z >= 35 ? 'MPU6050-1' : d2 >= MOVEMENT_THRESHOLD_G && gatePositions.mpu2.z >= 35 ? 'MPU6050-2' : vibration && previous.vibration !== 1 && gatePositions.sw420.z >= 35 ? 'SW-420' : null;
           if (gateSensor) {
             const cowIds = ['C01', 'C02', 'C03', 'C04', 'C05', 'C06'];
             const exited = useSensorPlacementStore.getState().exitedCowIds;
@@ -140,6 +141,6 @@ export function HardwareMonitor() {
     });
     void poll();
     return () => { stopped = true; if (timer) clearTimeout(timer); subscription.remove(); };
-  }, [endpoint, enabled, addAlert, addGateAlert, consumeGateTrigger, gateDemoArmed, startleResponseEnabled, positions, setConnection, setTelemetry]);
+  }, [endpoint, enabled, addAlert, addGateAlert, consumeGateTrigger, gateDemoArmed, startleResponseEnabled, setConnection, setTelemetry]);
   return null;
 }
