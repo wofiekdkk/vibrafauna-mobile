@@ -41,6 +41,7 @@ export default function DashboardScreen() {
   const positions = useSensorPlacementStore((s) => s.positions);
   const adjust = useSensorPlacementStore((s) => s.adjustPosition);
   const resetPositions = useSensorPlacementStore((s) => s.resetPositions);
+  const resetCowExits = useSensorPlacementStore((s) => s.resetCowExits);
   const startle = useSettingsStore((s) => s.startleResponseEnabled);
   const toggleStartle = useSettingsStore((s) => s.toggleStartleResponse);
   const gateArmed = useSettingsStore((s) => s.gateExitDemoArmed);
@@ -118,6 +119,7 @@ export default function DashboardScreen() {
         <Text style={styles.label}>Virtual cattle remaining: {cows.length - exited.length} / {cows.length}</Text>
         <Pressable style={styles.secondaryButton} onPress={triggerManualExit} disabled={exited.length >= cows.length}><Text style={styles.buttonText}>Simulate one cow exiting</Text></Pressable>
         {exited.length ? <Text style={styles.help}>Virtual exits: {exited.join(', ')}</Text> : null}
+        <Pressable style={styles.secondaryButton} onPress={resetCowExits}><Text style={styles.buttonText}>Reset virtual cattle count</Text></Pressable>
         <Text style={styles.warning}>Important: sensors detect movement/vibration only. They cannot identify a cow or confirm a real animal crossed the gate. The exit alert is a simulator/demo record.</Text>
       </View>
 
