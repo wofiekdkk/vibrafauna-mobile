@@ -35,6 +35,9 @@ export function HardwareMonitor() {
   const addAlert = useNotificationStore((s) => s.addHardwareAlert);
   const setConnection = useConnectionStore((s) => s.setLiveHardwareStatus);
   const setTelemetry = useHardwareTelemetryStore((s) => s.setTelemetry);
+  const gateDemoArmed = useSettingsStore((s) => s.gateExitDemoArmed);
+  const consumeGateTrigger = useSettingsStore((s) => s.consumeGateExitDemoTrigger);
+  const addGateAlert = useNotificationStore((s) => s.addHardwareAlert);
 
   useEffect(() => {
     if (!endpoint) return;
@@ -88,6 +91,26 @@ export function HardwareMonitor() {
         const vibration = vibrationValue === 1;
         const combined = vibration && anyMpu;
         const stamp = data.timestamp || new Date().toISOString();
+        if (gateDemoArmed) {
+          const gateSensor = d1 >= MOVEMENT_THRESHOLD_G ? 'MPU6050-1' : d2 >= MOVEMENT_THRESHOLD_G ? 'MPU6050-2' : vibration && previous.vibration !== 1 ? 'SW-420' : null;
+          if (gateSensor) {
+            const trigger = consumeGateTrigger();
+            if (trigger) {
+              const id = 'GATE-EXIT-' + Date.now();
+              const message = gateSensor + ' detected movement while the south-gate exit demo was armed. Virtual cow movement is a simulation; no real cow identity or crossing is verified.';
+              addGateAlert({ id, title: 'GATE SENSOR TRIGGERED · SIMULATED EXIT', message, riskLevel: 'moderate', timestampIso: stamp });
+              if (enabled && !askingPermission) {
+                try {
+                  const permission = await Notifications.getPermissionsAsync();
+                  if (permission.granted) await Notifications.scheduleNotificationAsync({
+                    content: { title: 'Gate sensor triggered', body: message, sound: true, data: { sensorId: gateSensor, simulated: true } },
+                    trigger: null,
+                  });
+                } catch { /* In-app alert remains available if local delivery fails. */ }
+              }
+            }
+          }
+        }
         if (one && previous.one && d1 >= MOVEMENT_THRESHOLD_G) await notify('MPU6050-1', d1, vibration, combined, stamp);
         if (two && previous.two && d2 >= MOVEMENT_THRESHOLD_G) await notify('MPU6050-2', d2, vibration, combined, stamp);
         if (vibration && previous.vibration !== 1) await notify('SW-420', 0, true, combined, stamp);
@@ -106,6 +129,6 @@ export function HardwareMonitor() {
     });
     void poll();
     return () => { stopped = true; if (timer) clearTimeout(timer); subscription.remove(); };
-  }, [endpoint, enabled, addAlert, setConnection, setTelemetry]);
+  }, [endpoint, enabled, addAlert, addGateAlert, consumeGateTrigger, gateDemoArmed, setConnection, setTelemetry]);
   return null;
 }
