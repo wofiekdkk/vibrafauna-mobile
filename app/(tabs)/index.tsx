@@ -4,7 +4,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Settings2, Activity, Radio, Waves } from 'lucide-react-native';
 import { Colors, Spacing, Radii } from '@/constants';
-import { useConnectionStore } from '@/store';
 import { useHardwareTelemetryStore } from '@/store/useHardwareTelemetryStore';
 
 const SENSOR_LOCATIONS = [
@@ -36,7 +35,6 @@ function SensorCard({ title, coordinate, online, children, icon }: { title: stri
 
 export default function DashboardScreen() {
   const router = useRouter();
-  const connection = useConnectionStore((s) => s.connectionStatus);
   const telemetry = useHardwareTelemetryStore();
   const a = telemetry.sensor1;
   const b = telemetry.sensor2;
