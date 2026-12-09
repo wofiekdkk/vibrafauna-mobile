@@ -5,3 +5,4 @@ export * from './useAnimalStore';
 export * from './useCameraStore';
 export * from './useSensorStore';
 export * from './useNotificationStore';
+export * from './useHardwareTelemetryStore';
