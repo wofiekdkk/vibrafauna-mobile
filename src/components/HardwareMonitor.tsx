@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { useNotificationStore, useSettingsStore } from '@/store';
 import { useConnectionStore } from '@/store/useConnectionStore';
@@ -33,7 +33,6 @@ export function HardwareMonitor() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let previous: { one?: Imu; two?: Imu; vibration?: number } = {};
     let lastSent: Record<string, number> = {};
-    let lastSensorTrigger = 0;
     let askingPermission = false;
 
     const notify = async (sensorId: string, delta: number, vibration: boolean, combined: boolean, timestamp: string) => {
@@ -81,7 +80,6 @@ export function HardwareMonitor() {
         const stamp = data.timestamp || new Date().toISOString();
         if (connected && one && previous.one && d1 >= 0.08) {
           await notify('MPU6050-1', d1, vibration, combined, stamp);
-          lastSensorTrigger = now;
         }
         if (connected && two && previous.two && d2 >= 0.08) {
           await notify('MPU6050-2', d2, vibration, combined, stamp);
