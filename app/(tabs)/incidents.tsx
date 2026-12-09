@@ -1,92 +1,47 @@
 import React from 'react';
-import { Pressable } from 'react-native';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  AppHeader,
-  EmptyState,
-  IncidentCard,
-  SectionHeader,
-} from '@/components';
-import { Colors, Spacing } from '@/constants';
-import { useDashboardMetrics } from '@/hooks/useDashboardMetrics';
-import { useIncidentStore, useNotificationStore } from '@/store';
+import { AppHeader } from '@/components';
+import { Colors, Spacing, Radii } from '@/constants';
+import { useNotificationStore, useSettingsStore, useConnectionStore } from '@/store';
 
-export default function IncidentsPlaceholderScreen() {
-  const { farmName, demoMode, connectionStatus, incidents } = useDashboardMetrics();
-  const acknowledgeIncident = useIncidentStore((s) => s.acknowledgeIncident);
-  const resolveIncident = useIncidentStore((s) => s.resolveIncident);
-  const resetDemoData = useIncidentStore((s) => s.resetDemoData);
-  const notifications = useNotificationStore((s) => s.notifications);
+export default function HardwareAlertsScreen() {
+  const notifications = useNotificationStore((s) => s.notifications).filter((n) => !n.isDemoAlert);
   const markAsRead = useNotificationStore((s) => s.markAsRead);
-
+  const demoMode = useSettingsStore((s) => s.demoMode);
+  const connectionStatus = useConnectionStore((s) => s.connectionStatus);
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <AppHeader
-        farmName={farmName}
-        subtitle="Intrusion Triage & Incident Feed"
-        demoMode={demoMode}
-        connectionStatus={connectionStatus}
-      />
+      <AppHeader farmName="VibraFauna" subtitle="Physical movement alerts" demoMode={demoMode} connectionStatus={connectionStatus} />
       <ScrollView contentContainerStyle={styles.content}>
-        <SectionHeader title={`Live Hardware Alerts (${notifications.filter((n) => !n.isDemoAlert).length})`} subtitle="Movement and vibration alerts from the physical ERI sensors" />
-        {notifications.filter((n) => !n.isDemoAlert).map((item) => {
-          const tone = item.riskLevel === 'critical' ? '#000000' : item.riskLevel === 'high' ? '#EF4444' : item.riskLevel === 'moderate' || item.riskLevel === 'elevated' ? '#F59E0B' : '#10B981';
+        <Text style={styles.heading}>HARDWARE ALERT HISTORY · {notifications.length}</Text>
+        {notifications.length === 0 ? <Text style={styles.empty}>No movement alerts yet. Small movements above 0.01 g will appear here.</Text> : notifications.map((item) => {
+          const critical = item.riskLevel === 'critical';
+          const color = critical ? '#FFFFFF' : item.riskLevel === 'high' ? '#F87171' : item.riskLevel === 'moderate' || item.riskLevel === 'elevated' ? '#FBBF24' : '#34D399';
           return (
-            <Pressable key={item.id} onPress={() => markAsRead(item.id)} style={[styles.alertCard, { borderLeftColor: tone, backgroundColor: item.riskLevel === 'critical' ? '#202020' : Colors.background.card }]}>
-              <View style={styles.alertHeader}><Text style={[styles.alertLevel, { color: item.riskLevel === 'critical' ? '#FFFFFF' : tone }]}>{item.riskLevel.toUpperCase()}</Text><Text style={styles.alertTime}>{new Date(item.timestampIso).toLocaleTimeString()}</Text></View>
-              <Text style={styles.alertTitle}>{item.title}</Text>
-              <Text style={styles.alertMessage}>{item.message}</Text>
-              <Text style={styles.alertMeta}>{item.read ? 'READ' : 'UNREAD'} • {item.animalLabel} (source not classified)</Text>
+            <Pressable key={item.id} onPress={() => markAsRead(item.id)} style={[styles.card, { borderLeftColor: critical ? '#000000' : color, backgroundColor: critical ? '#171717' : Colors.background.card }]}>
+              <View style={styles.row}>
+                <Text style={[styles.level, { color }]}>{item.title}</Text>
+                <Text style={styles.time}>{new Date(item.timestampIso).toLocaleTimeString()}</Text>
+              </View>
+              <Text style={styles.message}>{item.message}</Text>
+              <Text style={styles.read}>{item.read ? 'READ' : 'NEW'} · {item.zoneName}</Text>
             </Pressable>
           );
         })}
-        {notifications.filter((n) => !n.isDemoAlert).length === 0 ? <Text style={styles.emptyHint}>No physical hardware alerts received yet. Connect the ERI backend from Settings.</Text> : null}
-
-        <SectionHeader
-          title={`Incident Log (${incidents.length})`}
-          subtitle="Acknowledge or resolve active perimeter detections"
-          actionLabel="Reset Demo"
-          onPressAction={resetDemoData}
-        />
-
-        {incidents.length === 0 ? (
-          <EmptyState
-            title="No Incidents Recorded"
-            description="All sectors are currently clear."
-            actionLabel="Restore Demo Incidents"
-            onPressAction={resetDemoData}
-          />
-        ) : (
-          incidents.map((item) => (
-            <IncidentCard
-              key={item.id}
-              incident={item}
-              onAcknowledge={acknowledgeIncident}
-              onResolve={resolveIncident}
-            />
-          ))
-        )}
       </ScrollView>
     </SafeAreaView>
   );
 }
-
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: Colors.background.primary,
-  },
-  alertCard: { borderLeftWidth: 4, borderRadius: 12, padding: 14, marginBottom: 9, borderWidth: 1, borderColor: Colors.border.default, gap: 5 },
-  alertHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  alertLevel: { fontSize: 11, fontWeight: '800', letterSpacing: 1 },
-  alertTime: { color: Colors.text.muted, fontSize: 10 },
-  alertTitle: { color: Colors.text.primary, fontSize: 14, fontWeight: '700' },
-  alertMessage: { color: Colors.text.secondary, fontSize: 12 },
-  alertMeta: { color: Colors.text.muted, fontSize: 10 },
-  emptyHint: { color: Colors.text.muted, fontSize: 12, marginBottom: 14 },
-  content: {
-    padding: Spacing.md,
-    paddingBottom: Spacing.xxxl,
-  },
+  safeArea: { flex: 1, backgroundColor: Colors.background.primary },
+  content: { padding: Spacing.md, paddingBottom: Spacing.xxxl, gap: Spacing.sm },
+  heading: { color: Colors.brand.emeraldBright, fontSize: 12, fontWeight: '900', letterSpacing: 1, marginBottom: 8 },
+  empty: { color: Colors.text.muted, fontSize: 13, backgroundColor: Colors.background.card, padding: Spacing.md, borderRadius: Radii.md },
+  card: { borderLeftWidth: 4, borderRadius: Radii.md, padding: Spacing.md, borderWidth: 1, borderColor: Colors.border.default, gap: 7 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  level: { fontSize: 12, fontWeight: '900', flex: 1 },
+  time: { color: Colors.text.muted, fontSize: 10 },
+  message: { color: Colors.text.secondary, fontSize: 12 },
+  read: { color: Colors.text.muted, fontSize: 10 },
 });
