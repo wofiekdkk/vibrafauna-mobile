@@ -4,6 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { useNotificationStore, useSettingsStore } from '@/store';
 import { useConnectionStore } from '@/store/useConnectionStore';
 import { useHardwareTelemetryStore } from '@/store/useHardwareTelemetryStore';
+import { useSensorPlacementStore } from '@/store/useSensorPlacementStore';
 
 type Imu = { online?: boolean; ax: number; ay: number; az: number; gx: number; gy: number; gz: number; temperature: number };
 type SensorPayload = { connected?: boolean; sensor1?: Imu; sensor2?: Imu; vibration?: number | boolean | null; timestamp?: string | null };
@@ -35,6 +36,11 @@ export function HardwareMonitor() {
   const addAlert = useNotificationStore((s) => s.addHardwareAlert);
   const setConnection = useConnectionStore((s) => s.setLiveHardwareStatus);
   const setTelemetry = useHardwareTelemetryStore((s) => s.setTelemetry);
+  const gateDemoArmed = useSettingsStore((s) => s.gateExitDemoArmed);
+  const startleResponseEnabled = useSettingsStore((s) => s.startleResponseEnabled);
+  const consumeGateTrigger = useSettingsStore((s) => s.consumeGateExitDemoTrigger);
+  const addGateAlert = useNotificationStore((s) => s.addHardwareAlert);
+
 
   useEffect(() => {
     if (!endpoint) return;
@@ -88,9 +94,38 @@ export function HardwareMonitor() {
         const vibration = vibrationValue === 1;
         const combined = vibration && anyMpu;
         const stamp = data.timestamp || new Date().toISOString();
-        if (one && previous.one && d1 >= MOVEMENT_THRESHOLD_G) await notify('MPU6050-1', d1, vibration, combined, stamp);
-        if (two && previous.two && d2 >= MOVEMENT_THRESHOLD_G) await notify('MPU6050-2', d2, vibration, combined, stamp);
-        if (vibration && previous.vibration !== 1) await notify('SW-420', 0, true, combined, stamp);
+        if (gateDemoArmed) {
+          const gatePositions = useSensorPlacementStore.getState().positions;
+          const gateSensor = d1 >= MOVEMENT_THRESHOLD_G && gatePositions.mpu1.z >= 35 ? 'MPU6050-1' : d2 >= MOVEMENT_THRESHOLD_G && gatePositions.mpu2.z >= 35 ? 'MPU6050-2' : vibration && previous.vibration !== 1 && gatePositions.sw420.z >= 35 ? 'SW-420' : null;
+          if (gateSensor) {
+            const cowIds = ['C01', 'C02', 'C03', 'C04', 'C05', 'C06'];
+            const exited = useSensorPlacementStore.getState().exitedCowIds;
+            const cowId = cowIds.find((id) => !exited.includes(id));
+            const trigger = consumeGateTrigger();
+            if (trigger && cowId) {
+              useSensorPlacementStore.getState().simulateCowExit(cowId);
+              const id = 'GATE-EXIT-' + Date.now();
+              const message = gateSensor + ' detected movement near the configured south-gate sensor zone. Virtual cow ' + cowId + ' was recorded as exited in the demo. This is not verification of a real cow or physical gate crossing.';
+              addGateAlert({ id, title: 'SIMULATED GATE EXIT · ' + cowId, message, riskLevel: 'moderate', timestampIso: stamp });
+              if (enabled && !askingPermission) {
+                try {
+                  const permission = await Notifications.getPermissionsAsync();
+                  if (permission.granted) await Notifications.scheduleNotificationAsync({
+                    content: { title: 'Simulated gate exit · ' + cowId, body: message, sound: true, data: { sensorId: gateSensor, cowId, simulated: true } },
+                    trigger: null,
+                  });
+                } catch { /* In-app alert remains available if local delivery fails. */ }
+              }
+            } else if (trigger) {
+              addGateAlert({ id: 'GATE-ZONE-' + Date.now(), title: 'GATE SENSOR TRIGGERED · NO VIRTUAL CATTLE REMAINING', message: 'The gate sensor zone detected movement, but all virtual cattle are already recorded as exited. Reset the demo cattle count before testing again.', riskLevel: 'low', timestampIso: stamp });
+            }
+          }
+        }
+        if (startleResponseEnabled) {
+          if (one && previous.one && d1 >= MOVEMENT_THRESHOLD_G) await notify('MPU6050-1', d1, vibration, combined, stamp);
+          if (two && previous.two && d2 >= MOVEMENT_THRESHOLD_G) await notify('MPU6050-2', d2, vibration, combined, stamp);
+          if (vibration && previous.vibration !== 1) await notify('SW-420', 0, true, combined, stamp);
+        }
         previous = { one, two, vibration: vibrationValue };
       } catch {
         if (!stopped) {
@@ -106,6 +141,6 @@ export function HardwareMonitor() {
     });
     void poll();
     return () => { stopped = true; if (timer) clearTimeout(timer); subscription.remove(); };
-  }, [endpoint, enabled, addAlert, setConnection, setTelemetry]);
+  }, [endpoint, enabled, addAlert, addGateAlert, consumeGateTrigger, gateDemoArmed, startleResponseEnabled, setConnection, setTelemetry]);
   return null;
 }

@@ -10,39 +10,37 @@ export default function SettingsScreen() {
   const toggleNotifications = useSettingsStore((s) => s.toggleNotifications);
   const hapticsEnabled = useSettingsStore((s) => s.hapticsEnabled);
   const toggleHaptics = useSettingsStore((s) => s.toggleHaptics);
+  const startle = useSettingsStore((s) => s.startleResponseEnabled);
+  const toggleStartle = useSettingsStore((s) => s.toggleStartleResponse);
 
-  return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.brand}>VIBRAFAUNA · ERI</Text>
-        <Text style={styles.title}>Settings</Text>
-        <Text style={styles.subtitle}>Connect this app to the Arduino gateway running on your laptop.</Text>
-        <View style={styles.card}>
-          <Text style={styles.heading}>BACKEND CONNECTION</Text>
-          <Text style={styles.label}>Laptop backend URL</Text>
-          <TextInput value={endpoint} onChangeText={setEndpoint} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="http://172.20.10.5:8000" placeholderTextColor="#82939A" style={styles.input} />
-          <Text style={styles.help}>Use the laptop's current Wi-Fi IPv4 address followed by :8000. The iPhone and laptop must be on the same Wi-Fi or hotspot. Changes save automatically.</Text>
-        </View>
-        <View style={styles.card}>
-          <Text style={styles.heading}>ALERT PREFERENCES</Text>
-          <View style={styles.row}>
-            <View style={styles.copy}><Text style={styles.label}>Local notifications</Text><Text style={styles.help}>Show sensor movement alerts while VibraFauna is open.</Text></View>
-            <Switch value={notificationsEnabled} onValueChange={toggleNotifications} />
-          </View>
-          <View style={styles.separator} />
-          <View style={styles.row}>
-            <View style={styles.copy}><Text style={styles.label}>Haptic feedback</Text><Text style={styles.help}>Enable supported tactile feedback.</Text></View>
-            <Switch value={hapticsEnabled} onValueChange={toggleHaptics} />
-          </View>
-        </View>
-        <View style={styles.info}>
-          <Text style={styles.infoTitle}>Hardware connected through laptop</Text>
-          <Text style={styles.help}>Arduino Uno over USB → FastAPI backend → Wi-Fi → iPhone. Keep the backend terminal running while testing.</Text>
-          <Text style={styles.help}>Live polling and local alerts work while the app is in the foreground. Background push alerts are not configured yet.</Text>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
-  );
+  return <SafeAreaView style={styles.safe} edges={['top']}>
+    <ScrollView contentContainerStyle={styles.content}>
+      <Text style={styles.brand}>VIBRAFAUNA · ERI</Text>
+      <Text style={styles.title}>Settings</Text>
+      <Text style={styles.subtitle}>Configure the laptop gateway, alert delivery, and animal response behavior.</Text>
+      <View style={styles.card}>
+        <Text style={styles.heading}>BACKEND CONNECTION</Text>
+        <Text style={styles.label}>Laptop backend URL</Text>
+        <TextInput value={endpoint} onChangeText={setEndpoint} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="http://192.168.x.x:8000" placeholderTextColor="#82939A" style={styles.input} />
+        <Text style={styles.help}>Use the laptop's current Wi-Fi IPv4 address followed by :8000. The iPhone and laptop must be on the same Wi-Fi or hotspot.</Text>
+      </View>
+      <View style={styles.card}>
+        <Text style={styles.heading}>ALERT PREFERENCES</Text>
+        <View style={styles.row}><View style={styles.copy}><Text style={styles.label}>Local notifications</Text><Text style={styles.help}>Show sensor movement alerts while the app is active.</Text></View><Switch value={notificationsEnabled} onValueChange={toggleNotifications} /></View>
+        <View style={styles.separator} />
+        <View style={styles.row}><View style={styles.copy}><Text style={styles.label}>Haptic feedback</Text><Text style={styles.help}>Enable supported tactile feedback.</Text></View><Switch value={hapticsEnabled} onValueChange={toggleHaptics} /></View>
+      </View>
+      <View style={styles.card}>
+        <Text style={styles.heading}>ANIMAL RESPONSE</Text>
+        <View style={styles.row}><View style={styles.copy}><Text style={styles.label}>Startle response</Text><Text style={styles.help}>Controls the simulated move-away response in the ERI demo. It does not operate a physical deterrent.</Text></View><Switch value={startle} onValueChange={toggleStartle} /></View>
+      </View>
+      <View style={styles.info}>
+        <Text style={styles.infoTitle}>Hardware connection path</Text>
+        <Text style={styles.help}>MPU6050 × 2 + SW-420 → Arduino Uno over USB → FastAPI backend on laptop → Wi-Fi → iPhone.</Text>
+        <Text style={styles.help}>Foreground polling and local notifications are supported. Remote/background push delivery is not configured. The sensors detect acceleration changes or digital vibration; they do not identify cows or prove a physical gate crossing.</Text>
+      </View>
+    </ScrollView>
+  </SafeAreaView>;
 }
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#071411' },

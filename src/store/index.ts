@@ -6,3 +6,4 @@ export * from './useCameraStore';
 export * from './useSensorStore';
 export * from './useNotificationStore';
 export * from './useHardwareTelemetryStore';
+export * from './useSensorPlacementStore';
