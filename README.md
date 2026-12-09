@@ -1,59 +1,74 @@
-# VibraFauna Mobile — ERI Hardware App
+# VibraFauna Mobile — ERI Hardware Companion
 
-Expo Go companion app for the VibraFauna ERI prototype. The app displays live readings from two MPU6050 IMUs and one SW-420 vibration module connected to an Arduino Uno, through the FastAPI backend on the laptop.
+Expo / React Native companion app for the VibraFauna ERI prototype. The live app reads the two MPU6050 modules and SW-420 vibration module through the Arduino Uno and the FastAPI service running on the laptop.
 
-## Hardware and data path
+## Real hardware data path
 
-- Arduino Uno connected to the laptop over USB.
-- MPU6050 #1 and #2 share I2C (AD0 selects addresses 0x68 and 0x69).
-- SW-420 digital output is connected to Arduino D2.
-- Serial communication uses 115200 baud.
-- Data path: sensors → Arduino Uno → USB serial → FastAPI on laptop → local Wi-Fi → iPhone Expo Go.
+MPU6050 #1 (I2C 0x68) + MPU6050 #2 (I2C 0x69) + SW-420 (Arduino D2) → Arduino Uno USB serial (115200 baud) → FastAPI on laptop (port 8000) → local Wi-Fi → Expo Go app.
 
-## App screens
+The phone does not connect directly to the Arduino USB port. The laptop must remain powered on, the FastAPI process must remain running, and the phone and laptop must be on the same Wi-Fi network or phone hotspot.
 
-- **Hardware:** live connection state, accelerometer and gyroscope readings for both MPU6050 modules, and SW-420 state.
-- **Alerts:** local movement alert history generated from physical sensor changes. Demo incidents are not shown.
-- **Settings:** laptop backend URL and local notification/haptic preferences.
+## App features
 
-The app polls the backend while in the foreground. Background push notifications are not configured. Thresholds are prototype movement-severity rules, not validated animal identification; the SW-420 is a binary threshold sensor, not a calibrated vibration-intensity meter.
+- **Hardware dashboard:** live backend status, request latency, last update, accelerometer and gyroscope values for both MPU6050 modules, temperature readings, and SW-420 digital state.
+- **Alerts:** movement and vibration events derived from changes in the physical sensor readings.
+- **Connection settings:** editable laptop backend URL, connection test, status, latency, and readable connection errors.
+- **Preferences:** local notifications and haptic feedback.
 
-## Start the app on iPhone
+The app polls `GET /api/sensors` while it is in the foreground. Alerts are prototype threshold alerts, not validated animal/species identification. SW-420 is a binary threshold sensor, not a calibrated vibration-intensity meter. Background push notifications and live camera feeds are not part of this hardware companion build.
 
-Requirements: Node.js/npm, Expo Go, and iPhone and laptop on the same Wi-Fi or phone hotspot.
+## Start the FastAPI backend
 
-```powershell
-cd D:\vibrafauna-mobile
-git pull origin main
-npm install
-npx expo start -c
-```
-
-Scan the QR code in Expo Go. If the old screens remain, fully close Expo Go, stop the Expo terminal with Ctrl+C, then start again using the clean-cache command above and scan the new QR code.
-
-## Start the ERI backend
-
-Keep Arduino connected by USB and close Arduino IDE Serial Monitor. In a separate PowerShell window:
+1. Connect the Arduino Uno to the laptop by USB.
+2. Close Arduino IDE Serial Monitor / Serial Plotter so the backend can own the COM port.
+3. In PowerShell:
 
 ```powershell
 cd D:\ERI-Project\backend
 .\.venv\Scripts\Activate.ps1
-python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+python -m uvicorn main:app --host 0.0.0.0 --port 8000
 ```
 
-Connect the Arduino to the backend using its COM port at 115200 baud. Find the laptop's current Wi-Fi IPv4 address with `ipconfig`. In the app's Settings, enter:
+4. In a second PowerShell window, connect the Arduino (replace COM3 if Windows assigned another port):
 
-`http://YOUR-LAPTOP-IP:8000`
+```powershell
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/connect?port=COM3&baud=115200"
+```
 
-The last reported laptop address was `172.20.10.5`; use it only if it is still the active Wi-Fi IPv4 address. If it changes, update Settings. Allow Python/Uvicorn through Windows Defender Firewall for Private networks.
+5. Find the laptop's current Wi-Fi IPv4 address with `ipconfig`. Do not use the Expo Metro URL's port; the backend uses port 8000.
 
-Test from iPhone Safari:
-- `http://YOUR-LAPTOP-IP:8000/api/health`
-- `http://YOUR-LAPTOP-IP:8000/api/sensors`
+6. Test the backend from the laptop browser first:
 
-## Validate the app
+- `http://127.0.0.1:8000/api/health`
+- `http://127.0.0.1:8000/api/sensors`
+
+Then test `http://YOUR-LAPTOP-IP:8000/api/sensors` from the phone browser. If it does not open on the phone, check same Wi-Fi, Windows Defender Firewall (allow Python/Uvicorn on Private networks), and that Uvicorn is bound to `0.0.0.0`.
+
+## Start the Expo app
+
+Open a separate PowerShell window:
+
+```powershell
+cd D:\VibraFauna-Mobile
+npm install
+npx expo-doctor
+npx expo start --clear
+```
+
+Scan the QR code with Expo Go. Keep both the backend and Metro terminals running.
+
+## Connection troubleshooting
+
+- In the app, open **Settings → Laptop backend URL** and enter `http://YOUR-LAPTOP-IP:8000`.
+- Use the laptop's current Wi-Fi IPv4 address; it may change when the network changes. The previously observed `172.20.10.5` is only valid if `ipconfig` still shows it.
+- Tap **Test backend connection**. The app also polls `/api/sensors` once per second while open.
+- If the phone browser cannot open the API URL, fix network/firewall/backend access before changing Expo settings. Expo Metro and the FastAPI backend are separate services.
+- If the API opens on the phone but the app is offline, check the URL saved in app Settings and restart Expo after any dependency/configuration change.
+
+## Validate
 
 ```powershell
 npm run typecheck
 npm run lint
+npx expo-doctor
 ```
