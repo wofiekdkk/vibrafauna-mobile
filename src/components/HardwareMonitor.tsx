@@ -15,7 +15,7 @@ Notifications.setNotificationHandler({
   }),
 });
 
-const MOVEMENT_THRESHOLD_G = 0.01;
+const MOVEMENT_THRESHOLD_G = 0.005;
 const isImu = (value: unknown): value is Imu => {
   if (!value || typeof value !== 'object') return false;
   const v = value as Record<string, unknown>;
@@ -46,7 +46,7 @@ export function HardwareMonitor() {
 
     const notify = async (sensorId: string, delta: number, vibration: boolean, combined: boolean, timestamp: string) => {
       const now = Date.now();
-      if (now - (lastSent[sensorId] ?? 0) < 1200) return;
+      if (now - (lastSent[sensorId] ?? 0) < 5000) return;
       lastSent[sensorId] = now;
       const level = classify(delta, vibration, combined);
       const id = 'ERI-' + sensorId + '-' + now;
