@@ -1,26 +1,28 @@
-# VibraFauna Mobile — ERI Hardware App
+# VibraFauna Mobile — ERI Hardware Companion
 
-Expo Go companion app for the VibraFauna ERI prototype. The app displays live readings from two MPU6050 IMUs and one SW-420 vibration module connected to an Arduino Uno, through the FastAPI backend on the laptop.
+Expo Go companion app for the VibraFauna ERI prototype. It displays live readings from two MPU6050 IMUs and one SW-420 digital vibration module connected to an Arduino Uno through the FastAPI backend.
 
-## Hardware and data path
+## Physical hardware data path
 
-- Arduino Uno connected to the laptop over USB.
-- MPU6050 #1 and #2 share I2C (AD0 selects addresses 0x68 and 0x69).
+Arduino Uno (USB serial) → FastAPI gateway on laptop → local Wi-Fi → iPhone running Expo Go.
+
+- MPU6050 modules share I2C (AD0 selects addresses 0x68 and 0x69).
 - SW-420 digital output is connected to Arduino D2.
 - Serial communication uses 115200 baud.
-- Data path: sensors → Arduino Uno → USB serial → FastAPI on laptop → local Wi-Fi → iPhone Expo Go.
+- The app reads `/api/sensors` from the configured backend endpoint.
 
 ## App screens
 
-- **Hardware:** live connection state, accelerometer and gyroscope readings for both MPU6050 modules, and SW-420 state.
-- **Alerts:** local movement alert history generated from physical sensor changes. Demo incidents are not shown.
-- **Settings:** laptop backend URL and local notification/haptic preferences.
+- **Hardware:** gateway state, latest accelerometer and gyroscope values, and SW-420 state.
+- **Monitor:** live MPU6050 acceleration values, simple per-packet signal bars, sensor availability and SW-420 status. It uses received telemetry only; no generated waveform is represented as physical data.
+- **Alerts:** event history generated from changes in physical sensor readings. Events indicate movement/vibration only; they do not confirm an animal species.
+- **Settings:** laptop backend URL, local notification and haptic preferences.
 
-The app polls the backend while in the foreground. Background push notifications are not configured. Thresholds are prototype movement-severity rules, not validated animal identification; the SW-420 is a binary threshold sensor, not a calibrated vibration-intensity meter.
+Polling and local notifications operate while the app is foregrounded. Background push notifications are not configured. The SW-420 is a binary threshold sensor, not a calibrated vibration-intensity meter. Movement thresholds are prototype rules and must be calibrated against field recordings before making animal-identification claims.
 
-## Start the app on iPhone
+## Run on Windows
 
-Requirements: Node.js/npm, Expo Go, and iPhone and laptop on the same Wi-Fi or phone hotspot.
+Requirements: Node.js/npm, Expo Go, and laptop + iPhone on the same Wi-Fi network or phone hotspot.
 
 ```powershell
 cd D:\vibrafauna-mobile
@@ -29,7 +31,7 @@ npm install
 npx expo start -c
 ```
 
-Scan the QR code in Expo Go. If the old screens remain, fully close Expo Go, stop the Expo terminal with Ctrl+C, then start again using the clean-cache command above and scan the new QR code.
+Scan the QR code in Expo Go. Fully close Expo Go and restart Expo with `-c` if a stale bundle is shown.
 
 ## Start the ERI backend
 
@@ -41,19 +43,14 @@ cd D:\ERI-Project\backend
 python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Connect the Arduino to the backend using its COM port at 115200 baud. Find the laptop's current Wi-Fi IPv4 address with `ipconfig`. In the app's Settings, enter:
+Connect Arduino to the backend using its COM port at 115200 baud. Find the laptop's current Wi-Fi IPv4 address with `ipconfig`. In app Settings, enter `http://YOUR-LAPTOP-IP:8000`. The phone and laptop must share a network. Allow Python/Uvicorn through Windows Defender Firewall for Private networks.
 
-`http://YOUR-LAPTOP-IP:8000`
-
-The last reported laptop address was `172.20.10.5`; use it only if it is still the active Wi-Fi IPv4 address. If it changes, update Settings. Allow Python/Uvicorn through Windows Defender Firewall for Private networks.
-
-Test from iPhone Safari:
+Check the backend from iPhone Safari:
 - `http://YOUR-LAPTOP-IP:8000/api/health`
 - `http://YOUR-LAPTOP-IP:8000/api/sensors`
 
-## Validate the app
+## Validate
 
 ```powershell
-npm run typecheck
-npm run lint
+npm run check
 ```
