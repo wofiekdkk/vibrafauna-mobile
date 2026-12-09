@@ -14,6 +14,7 @@ export interface NotificationStoreState {
   clearHistory: () => void;
   triggerTestAlert: (customIncidentId?: string) => AppNotificationItem;
   resetNotifications: () => void;
+  addHardwareAlert: (input: { id: string; title: string; message: string; riskLevel: RiskLevel; timestampIso: string }) => void;
 }
 
 const TEST_ANIMALS: Array<{
@@ -107,6 +108,18 @@ export const useNotificationStore = create<NotificationStoreState>((set) => ({
 
     return newAlert;
   },
+
+  addHardwareAlert: (input) => set((state) => {
+    if (state.notifications.some((item) => item.id === input.id)) return state;
+    const item: AppNotificationItem = {
+      id: input.id, title: input.title, message: input.message,
+      animalType: 'other_wildlife', animalLabel: 'Unclassified movement',
+      riskLevel: input.riskLevel, timestampIso: input.timestampIso,
+      read: false, incidentId: input.id, zoneName: 'Physical ERI hardware',
+      isDemoAlert: false,
+    };
+    return { notifications: [item, ...state.notifications].slice(0, 200) };
+  }),
 
   resetNotifications: () => set({
     notifications: INITIAL_MOCK_NOTIFICATIONS
