@@ -36,6 +36,7 @@ export function HardwareMonitor() {
   const setConnection = useConnectionStore((s) => s.setLiveHardwareStatus);
   const setTelemetry = useHardwareTelemetryStore((s) => s.setTelemetry);
   const gateDemoArmed = useSettingsStore((s) => s.gateExitDemoArmed);
+  const startleResponseEnabled = useSettingsStore((s) => s.startleResponseEnabled);
   const consumeGateTrigger = useSettingsStore((s) => s.consumeGateExitDemoTrigger);
   const addGateAlert = useNotificationStore((s) => s.addHardwareAlert);
 
@@ -91,7 +92,7 @@ export function HardwareMonitor() {
         const vibration = vibrationValue === 1;
         const combined = vibration && anyMpu;
         const stamp = data.timestamp || new Date().toISOString();
-        if (gateDemoArmed) {
+        if (gateDemoArmed && startleResponseEnabled) {
           const gateSensor = d1 >= MOVEMENT_THRESHOLD_G ? 'MPU6050-1' : d2 >= MOVEMENT_THRESHOLD_G ? 'MPU6050-2' : vibration && previous.vibration !== 1 ? 'SW-420' : null;
           if (gateSensor) {
             const trigger = consumeGateTrigger();
@@ -129,6 +130,6 @@ export function HardwareMonitor() {
     });
     void poll();
     return () => { stopped = true; if (timer) clearTimeout(timer); subscription.remove(); };
-  }, [endpoint, enabled, addAlert, addGateAlert, consumeGateTrigger, gateDemoArmed, setConnection, setTelemetry]);
+  }, [endpoint, enabled, addAlert, addGateAlert, consumeGateTrigger, gateDemoArmed, startleResponseEnabled, setConnection, setTelemetry]);
   return null;
 }
