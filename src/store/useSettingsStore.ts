@@ -11,6 +11,8 @@ export interface SettingsState {
   notificationsEnabled: boolean;
   hapticsEnabled: boolean;
   autoDeterrentArmed: boolean;
+  startleResponseEnabled: boolean;
+  gateExitDemoArmed: boolean;
   backendEndpoint: string;
   refreshIntervalSec: number;
   unreadNotificationsCount: number;
@@ -18,6 +20,9 @@ export interface SettingsState {
   toggleNotifications: () => void;
   toggleHaptics: () => void;
   toggleAutoDeterrent: () => void;
+  toggleStartleResponse: () => void;
+  armGateExitDemo: () => void;
+  consumeGateExitDemoTrigger: () => boolean;
   setBackendEndpoint: (url: string) => void;
   clearUnreadNotifications: () => void;
   hydrateSettings: () => Promise<void>;
@@ -41,6 +46,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   notificationsEnabled: true,
   hapticsEnabled: true,
   autoDeterrentArmed: false,
+  startleResponseEnabled: true,
+  gateExitDemoArmed: false,
   backendEndpoint: 'http://172.20.10.5:8000',
   refreshIntervalSec: 1,
   unreadNotificationsCount: 0,
@@ -58,6 +65,17 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     const next = !get().hapticsEnabled;
     set({ hapticsEnabled: next });
     void saveSecureSetting({ hapticsEnabled: next });
+  },
+  toggleStartleResponse: () => {
+    const next = !get().startleResponseEnabled;
+    set({ startleResponseEnabled: next });
+    void saveSecureSetting({ startleResponseEnabled: next });
+  },
+  armGateExitDemo: () => set({ gateExitDemoArmed: true }),
+  consumeGateExitDemoTrigger: () => {
+    if (!get().gateExitDemoArmed) return false;
+    set({ gateExitDemoArmed: false });
+    return true;
   },
   toggleAutoDeterrent: () => {
     const next = !get().autoDeterrentArmed;
@@ -80,6 +98,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           notificationsEnabled: parsed.notificationsEnabled ?? true,
           hapticsEnabled: parsed.hapticsEnabled ?? true,
           autoDeterrentArmed: parsed.autoDeterrentArmed ?? false,
+          startleResponseEnabled: parsed.startleResponseEnabled ?? true,
           backendEndpoint: parsed.backendEndpoint ?? 'http://172.20.10.5:8000',
         });
       }
