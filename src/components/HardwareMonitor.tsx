@@ -92,7 +92,7 @@ export function HardwareMonitor() {
         const vibration = vibrationValue === 1;
         const combined = vibration && anyMpu;
         const stamp = data.timestamp || new Date().toISOString();
-        if (gateDemoArmed && startleResponseEnabled) {
+        if (gateDemoArmed) {
           const gateSensor = d1 >= MOVEMENT_THRESHOLD_G ? 'MPU6050-1' : d2 >= MOVEMENT_THRESHOLD_G ? 'MPU6050-2' : vibration && previous.vibration !== 1 ? 'SW-420' : null;
           if (gateSensor) {
             const trigger = consumeGateTrigger();
@@ -112,9 +112,11 @@ export function HardwareMonitor() {
             }
           }
         }
-        if (one && previous.one && d1 >= MOVEMENT_THRESHOLD_G) await notify('MPU6050-1', d1, vibration, combined, stamp);
-        if (two && previous.two && d2 >= MOVEMENT_THRESHOLD_G) await notify('MPU6050-2', d2, vibration, combined, stamp);
-        if (vibration && previous.vibration !== 1) await notify('SW-420', 0, true, combined, stamp);
+        if (startleResponseEnabled) {
+          if (one && previous.one && d1 >= MOVEMENT_THRESHOLD_G) await notify('MPU6050-1', d1, vibration, combined, stamp);
+          if (two && previous.two && d2 >= MOVEMENT_THRESHOLD_G) await notify('MPU6050-2', d2, vibration, combined, stamp);
+          if (vibration && previous.vibration !== 1) await notify('SW-420', 0, true, combined, stamp);
+        }
         previous = { one, two, vibration: vibrationValue };
       } catch {
         if (!stopped) {
