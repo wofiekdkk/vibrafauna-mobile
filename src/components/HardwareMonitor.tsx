@@ -123,7 +123,6 @@ export function HardwareMonitor() {
     const poll = async () => {
       if (stopped || inFlight || AppState.currentState !== 'active') return;
       inFlight = true;
-      setConnecting();
       try {
         const { data, latencyMs } = await fetchSensors(baseUrl);
         if (stopped) return;
@@ -189,6 +188,7 @@ export function HardwareMonitor() {
       }
     });
 
+    setConnecting();
     void poll();
     return () => {
       stopped = true;
