@@ -18,6 +18,7 @@ export interface ConnectionStoreState {
   syncWithDemoMode: (isDemo: boolean) => void;
   attemptLiveConnectionCheck: () => Promise<void>;
   refreshTelemetryPulse: () => void;
+  setLiveHardwareStatus: (connected: boolean) => void;
 }
 
 export const useConnectionStore = create<ConnectionStoreState>((set, get) => ({
@@ -66,6 +67,8 @@ export const useConnectionStore = create<ConnectionStoreState>((set, get) => ({
       });
     }
   },
+
+  setLiveHardwareStatus: (connected) => set({ connectionStatus: connected ? 'connected' : 'disconnected', backendReachable: connected, gatewayVersion: connected ? 'ERI Arduino Gateway' : 'ERI Gateway Offline', lastHeartbeatIso: new Date().toISOString(), sensorsOnline: connected ? 3 : 0, sensorsTotal: 3 }),
 
   refreshTelemetryPulse: () => {
     const jitter = Math.floor(Math.random() * 7) - 3;
