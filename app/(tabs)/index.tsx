@@ -113,7 +113,8 @@ export default function DashboardScreen() {
         <Text style={styles.section}>SOUTH GATE · CATTLE EXIT DEMO</Text>
         <View style={styles.gateRow}><MapPin size={18} color="#5EEAD4" /><Text style={styles.label}>Gate sensor zone</Text><Text style={styles.gateValue}>SOUTH GATE</Text></View>
         <Text style={styles.help}>Place the sensor marker near the gate using its X/Z controls above. Arm the one-shot demo; the next MPU6050 change or SW-420 vibration creates a local simulated-exit alert.</Text>
-        <Pressable disabled={!telemetry.connected || gateArmed} style={[styles.primaryButton, (!telemetry.connected || gateArmed) && styles.disabled]} onPress={armGate}><Text style={styles.buttonText}>{gateArmed ? 'Waiting for next sensor trigger…' : 'Arm gate sensor demo'}</Text></Pressable>
+        <Text style={styles.help}>Configured gate-zone sensors: {[positions.mpu1.z >= 35 ? 'MPU6050-1' : '', positions.mpu2.z >= 35 ? 'MPU6050-2' : '', positions.sw420.z >= 35 ? 'SW-420' : ''].filter(Boolean).join(', ') || 'none — move a sensor to Z ≥ 35'}</Text>
+        <Pressable disabled={!telemetry.connected || gateArmed || !([positions.mpu1.z, positions.mpu2.z, positions.sw420.z].some((z) => z >= 35))} style={[styles.primaryButton, (!telemetry.connected || gateArmed || !([positions.mpu1.z, positions.mpu2.z, positions.sw420.z].some((z) => z >= 35))) && styles.disabled]} onPress={armGate}><Text style={styles.buttonText}>{gateArmed ? 'Waiting for next sensor trigger…' : 'Arm gate sensor demo'}</Text></Pressable>
         {!telemetry.connected ? <Text style={styles.warning}>Connect the Arduino gateway before arming the physical trigger.</Text> : null}
         <View style={styles.separator} />
         <Text style={styles.label}>Virtual cattle remaining: {cows.length - exited.length} / {cows.length}</Text>
