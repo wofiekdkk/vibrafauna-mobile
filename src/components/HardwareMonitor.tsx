@@ -97,20 +97,26 @@ export function HardwareMonitor() {
         if (gateDemoArmed) {
           const gateSensor = d1 >= MOVEMENT_THRESHOLD_G && positions.mpu1.z >= 35 ? 'MPU6050-1' : d2 >= MOVEMENT_THRESHOLD_G && positions.mpu2.z >= 35 ? 'MPU6050-2' : vibration && previous.vibration !== 1 && positions.sw420.z >= 35 ? 'SW-420' : null;
           if (gateSensor) {
+            const cowIds = ['C01', 'C02', 'C03', 'C04', 'C05', 'C06'];
+            const exited = useSensorPlacementStore.getState().exitedCowIds;
+            const cowId = cowIds.find((id) => !exited.includes(id));
             const trigger = consumeGateTrigger();
-            if (trigger) {
+            if (trigger && cowId) {
+              useSensorPlacementStore.getState().simulateCowExit(cowId);
               const id = 'GATE-EXIT-' + Date.now();
-              const message = gateSensor + ' detected movement while the south-gate exit demo was armed. Virtual cow movement is a simulation; no real cow identity or crossing is verified.';
-              addGateAlert({ id, title: 'GATE SENSOR TRIGGERED · SIMULATED EXIT', message, riskLevel: 'moderate', timestampIso: stamp });
+              const message = gateSensor + ' detected movement near the configured south-gate sensor zone. Virtual cow ' + cowId + ' was recorded as exited in the demo. This is not verification of a real cow or physical gate crossing.';
+              addGateAlert({ id, title: 'SIMULATED GATE EXIT · ' + cowId, message, riskLevel: 'moderate', timestampIso: stamp });
               if (enabled && !askingPermission) {
                 try {
                   const permission = await Notifications.getPermissionsAsync();
                   if (permission.granted) await Notifications.scheduleNotificationAsync({
-                    content: { title: 'Gate sensor triggered', body: message, sound: true, data: { sensorId: gateSensor, simulated: true } },
+                    content: { title: 'Simulated gate exit · ' + cowId, body: message, sound: true, data: { sensorId: gateSensor, cowId, simulated: true } },
                     trigger: null,
                   });
                 } catch { /* In-app alert remains available if local delivery fails. */ }
               }
+            } else if (trigger) {
+              addGateAlert({ id: 'GATE-ZONE-' + Date.now(), title: 'GATE SENSOR TRIGGERED · NO VIRTUAL CATTLE REMAINING', message: 'The gate sensor zone detected movement, but all virtual cattle are already recorded as exited. Reset the demo cattle count before testing again.', riskLevel: 'low', timestampIso: stamp });
             }
           }
         }
