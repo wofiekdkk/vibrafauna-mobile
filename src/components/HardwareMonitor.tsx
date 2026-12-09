@@ -108,7 +108,8 @@ export function HardwareMonitor() {
 
       if (!enabled) return;
       try {
-        const permission = await Notifications.getPermissionsAsync();
+        let permission = await Notifications.getPermissionsAsync();
+        if (!permission.granted) permission = await Notifications.requestPermissionsAsync();
         if (permission.granted) {
           await Notifications.scheduleNotificationAsync({
             content: { title: level.label, body: message, sound: true, data: { sensorId } },
