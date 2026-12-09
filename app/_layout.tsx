@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Colors } from '@/constants';
 import { useConnectionStore, useSettingsStore } from '@/store';
+import { HardwareMonitor } from '@/components/HardwareMonitor';
 
 export default function RootLayout() {
   const hydrateSettings = useSettingsStore((s) => s.hydrateSettings);
@@ -20,6 +21,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      <HardwareMonitor />
       <StatusBar style="light" />
       <Stack
         screenOptions={{
