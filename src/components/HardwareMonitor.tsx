@@ -5,107 +5,197 @@ import { useNotificationStore, useSettingsStore } from '@/store';
 import { useConnectionStore } from '@/store/useConnectionStore';
 import { useHardwareTelemetryStore } from '@/store/useHardwareTelemetryStore';
 
-type Imu = { online?: boolean; ax: number; ay: number; az: number; gx: number; gy: number; gz: number; temperature: number };
-type SensorPayload = { connected?: boolean; sensor1?: Imu; sensor2?: Imu; vibration?: number | boolean | null; timestamp?: string | null };
+type Imu = {
+  online?: boolean;
+  ax: number; ay: number; az: number;
+  gx: number; gy: number; gz: number;
+  temperature: number;
+};
+type SensorPayload = {
+  connected?: boolean;
+  sensor1?: Imu | null;
+  sensor2?: Imu | null;
+  vibration?: number | boolean | null;
+  timestamp?: string | null;
+};
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowAlert: true, shouldPlaySound: true, shouldSetBadge: true,
-    shouldShowBanner: true, shouldShowList: true,
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
   }),
 });
 
-const MOVEMENT_THRESHOLD_G = 0.005;
+const POLL_INTERVAL_MS = 1000;
+const REQUEST_TIMEOUT_MS = 3500;
+const MOVEMENT_THRESHOLD_G = 0.08;
+
 const isImu = (value: unknown): value is Imu => {
   if (!value || typeof value !== 'object') return false;
   const v = value as Record<string, unknown>;
-  return ['ax', 'ay', 'az', 'gx', 'gy', 'gz'].every((key) => Number.isFinite(Number(v[key])));
+  return ['ax', 'ay', 'az', 'gx', 'gy', 'gz', 'temperature']
+    .every((key) => Number.isFinite(Number(v[key])));
 };
-const magnitudeDelta = (a: Imu, b: Imu) => Math.hypot(a.ax-b.ax, a.ay-b.ay, a.az-b.az);
-const classify = (delta: number, vibration: boolean, combined: boolean) => {
-  if (delta >= 0.65 || combined) return { risk: 'critical' as const, color: 'BLACK', label: 'CRITICAL' };
-  if (delta >= 0.35 || vibration) return { risk: 'high' as const, color: 'RED', label: 'HIGH' };
-  if (delta >= 0.16) return { risk: 'moderate' as const, color: 'YELLOW', label: 'ELEVATED' };
-  return { risk: 'low' as const, color: 'GREEN', label: 'SLIGHT MOVEMENT' };
+
+const magnitudeDelta = (a: Imu, b: Imu) =>
+  Math.hypot(a.ax - b.ax, a.ay - b.ay, a.az - b.az);
+
+const classify = (delta: number, vibration: boolean) => {
+  if (vibration && delta >= 0.35) return { risk: 'critical' as const, label: 'CRITICAL MOVEMENT + VIBRATION' };
+  if (delta >= 0.35 || vibration) return { risk: 'high' as const, label: 'HIGH MOVEMENT' };
+  if (delta >= 0.16) return { risk: 'moderate' as const, label: 'ELEVATED MOVEMENT' };
+  return { risk: 'low' as const, label: 'SLIGHT MOVEMENT' };
 };
+
+async function fetchSensors(baseUrl: string): Promise<{ data: SensorPayload; latencyMs: number }> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const started = Date.now();
+  try {
+    const response = await fetch(baseUrl + '/api/sensors', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error('Backend returned HTTP ' + response.status);
+    const data = await response.json() as SensorPayload;
+    if (!data || typeof data !== 'object') throw new Error('Backend returned an invalid sensor response.');
+    return { data, latencyMs: Date.now() - started };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 export function HardwareMonitor() {
   const endpoint = useSettingsStore((s) => s.backendEndpoint);
   const enabled = useSettingsStore((s) => s.notificationsEnabled);
   const addAlert = useNotificationStore((s) => s.addHardwareAlert);
-  const setConnection = useConnectionStore((s) => s.setLiveHardwareStatus);
+  const setConnecting = useConnectionStore((s) => s.setConnecting);
+  const setConnectionResult = useConnectionStore((s) => s.setConnectionResult);
   const setTelemetry = useHardwareTelemetryStore((s) => s.setTelemetry);
 
   useEffect(() => {
-    if (!endpoint) return;
+    const baseUrl = endpoint.trim().replace(/\/+$/, '');
+    if (!baseUrl) {
+      setConnectionResult({ connected: false, error: 'Enter your laptop backend URL in Settings.' });
+      setTelemetry({ connected: false, sensor1: null, sensor2: null, vibration: null, updatedAt: new Date().toISOString() });
+      return;
+    }
+
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let inFlight = false;
     let previous: { one?: Imu; two?: Imu; vibration?: number | null } = {};
-    let lastSent: Record<string, number> = {};
-    let askingPermission = false;
+    let lastAlertAt: Record<string, number> = {};
 
-    const notify = async (sensorId: string, delta: number, vibration: boolean, combined: boolean, timestamp: string) => {
+    const notify = async (sensorId: string, delta: number, vibration: boolean, timestamp: string) => {
       const now = Date.now();
-      if (now - (lastSent[sensorId] ?? 0) < 5000) return;
-      lastSent[sensorId] = now;
-      const level = classify(delta, vibration, combined);
-      const id = 'ERI-' + sensorId + '-' + now;
-      const title = level.color + ' ' + level.label;
-      const details = sensorId + ' | acceleration change ' + delta.toFixed(3) + ' g' + (vibration ? ' | SW-420 vibration active' : '');
-      addAlert({ id, title, message: details, riskLevel: level.risk, timestampIso: timestamp });
-      if (enabled && !askingPermission) {
-        try {
-          let permission = await Notifications.getPermissionsAsync();
-          if (!permission.granted) {
-            askingPermission = true;
-            permission = await Notifications.requestPermissionsAsync();
-            askingPermission = false;
-          }
-          if (permission.granted) await Notifications.scheduleNotificationAsync({
-            content: { title, body: details, sound: true, data: { sensorId, level: level.color } },
+      if (now - (lastAlertAt[sensorId] ?? 0) < 5000) return;
+      lastAlertAt[sensorId] = now;
+      const level = classify(delta, vibration);
+      const message = sensorId + ' | acceleration change ' + delta.toFixed(3) + ' g' +
+        (vibration ? ' | SW-420 vibration active' : '');
+      addAlert({
+        id: 'ERI-' + sensorId + '-' + now,
+        title: level.label,
+        message,
+        riskLevel: level.risk,
+        timestampIso: timestamp,
+      });
+
+      if (!enabled) return;
+      try {
+        const permission = await Notifications.getPermissionsAsync();
+        if (permission.granted) {
+          await Notifications.scheduleNotificationAsync({
+            content: { title: level.label, body: message, sound: true, data: { sensorId } },
             trigger: null,
           });
-        } catch { askingPermission = false; }
+        }
+      } catch {
+        // In-app alert history remains available if OS notifications are unavailable.
       }
     };
 
     const poll = async () => {
+      if (stopped || inFlight || AppState.currentState !== 'active') return;
+      inFlight = true;
+      setConnecting();
       try {
-        const base = endpoint.trim().replace(/\/+$/, '');
-        const response = await fetch(base + '/api/sensors');
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        const data = await response.json() as SensorPayload;
+        const { data, latencyMs } = await fetchSensors(baseUrl);
         if (stopped) return;
+
         const one = isImu(data.sensor1) && data.sensor1.online !== false ? data.sensor1 : undefined;
         const two = isImu(data.sensor2) && data.sensor2.online !== false ? data.sensor2 : undefined;
-        const vibrationValue = data.vibration == null ? null : (data.vibration === true ? 1 : data.vibration === false ? 0 : Number(data.vibration));
+        const vibrationValue = data.vibration == null
+          ? null
+          : (data.vibration === true ? 1 : data.vibration === false ? 0 : Number(data.vibration));
         const connected = data.connected === true || !!one || !!two || vibrationValue !== null;
-        setConnection(connected);
-        setTelemetry({ connected, sensor1: one ?? null, sensor2: two ?? null, vibration: vibrationValue, updatedAt: data.timestamp ?? new Date().toISOString() });
+        const timestamp = data.timestamp || new Date().toISOString();
+
+        setConnectionResult({
+          connected,
+          latencyMs,
+          error: connected ? null : 'Backend responded, but no sensor data is available. Check Arduino connection in the backend.',
+        });
+        setTelemetry({
+          connected,
+          sensor1: one ?? null,
+          sensor2: two ?? null,
+          vibration: vibrationValue,
+          updatedAt: timestamp,
+        });
+
         const d1 = one && previous.one ? magnitudeDelta(one, previous.one) : 0;
         const d2 = two && previous.two ? magnitudeDelta(two, previous.two) : 0;
-        const anyMpu = d1 >= MOVEMENT_THRESHOLD_G || d2 >= MOVEMENT_THRESHOLD_G;
         const vibration = vibrationValue === 1;
-        const combined = vibration && anyMpu;
-        const stamp = data.timestamp || new Date().toISOString();
-        if (one && previous.one && d1 >= MOVEMENT_THRESHOLD_G) await notify('MPU6050-1', d1, vibration, combined, stamp);
-        if (two && previous.two && d2 >= MOVEMENT_THRESHOLD_G) await notify('MPU6050-2', d2, vibration, combined, stamp);
-        if (vibration && previous.vibration !== 1) await notify('SW-420', 0, true, combined, stamp);
+        if (one && previous.one && d1 >= MOVEMENT_THRESHOLD_G) await notify('MPU6050-1', d1, vibration, timestamp);
+        if (two && previous.two && d2 >= MOVEMENT_THRESHOLD_G) await notify('MPU6050-2', d2, vibration, timestamp);
+        if (vibration && previous.vibration !== 1) await notify('SW-420', 0, true, timestamp);
         previous = { one, two, vibration: vibrationValue };
-      } catch {
+      } catch (error) {
         if (!stopped) {
-          setConnection(false);
-          setTelemetry({ connected: false, sensor1: null, sensor2: null, vibration: null, updatedAt: new Date().toISOString() });
+          const message = error instanceof Error
+            ? (error.name === 'AbortError' ? 'Backend request timed out. Check Wi-Fi and firewall.' : error.message)
+            : 'Could not connect to the backend.';
+          setConnectionResult({ connected: false, error: message });
+          setTelemetry({
+            connected: false,
+            sensor1: null,
+            sensor2: null,
+            vibration: null,
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      } finally {
+        inFlight = false;
+        if (!stopped && AppState.currentState === 'active') {
+          timer = setTimeout(poll, POLL_INTERVAL_MS);
         }
       }
-      if (!stopped && AppState.currentState === 'active') timer = setTimeout(poll, 500);
     };
+
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && !timer) void poll();
-      if (state !== 'active' && timer) { clearTimeout(timer); timer = undefined; }
+      if (state === 'active') {
+        if (timer) clearTimeout(timer);
+        timer = undefined;
+        void poll();
+      } else if (timer) {
+        clearTimeout(timer);
+        timer = undefined;
+      }
     });
+
     void poll();
-    return () => { stopped = true; if (timer) clearTimeout(timer); subscription.remove(); };
-  }, [endpoint, enabled, addAlert, setConnection, setTelemetry]);
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      subscription.remove();
+    };
+  }, [endpoint, enabled, addAlert, setConnecting, setConnectionResult, setTelemetry]);
+
   return null;
 }
