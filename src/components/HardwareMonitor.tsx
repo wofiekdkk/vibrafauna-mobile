@@ -3,9 +3,10 @@ import { AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { useNotificationStore, useSettingsStore } from '@/store';
 import { useConnectionStore } from '@/store/useConnectionStore';
+import { useHardwareTelemetryStore } from '@/store/useHardwareTelemetryStore';
 
 type Imu = { online?: boolean; ax: number; ay: number; az: number; gx: number; gy: number; gz: number; temperature: number };
-type SensorPayload = { connected?: boolean; sensor1?: Imu; sensor2?: Imu; vibration?: number; timestamp?: string };
+type SensorPayload = { connected?: boolean; sensor1?: Imu; sensor2?: Imu; vibration?: number | null; timestamp?: string | null };
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -14,12 +15,13 @@ Notifications.setNotificationHandler({
   }),
 });
 
+const MOVEMENT_THRESHOLD_G = 0.01;
 const magnitudeDelta = (a: Imu, b: Imu) => Math.hypot(a.ax-b.ax, a.ay-b.ay, a.az-b.az);
 const classify = (delta: number, vibration: boolean, combined: boolean) => {
   if (delta >= 0.65 || combined) return { risk: 'critical' as const, color: 'BLACK', label: 'CRITICAL' };
   if (delta >= 0.35 || vibration) return { risk: 'high' as const, color: 'RED', label: 'HIGH' };
   if (delta >= 0.16) return { risk: 'moderate' as const, color: 'YELLOW', label: 'ELEVATED' };
-  return { risk: 'low' as const, color: 'GREEN', label: 'LOW' };
+  return { risk: 'low' as const, color: 'GREEN', label: 'SLIGHT MOVEMENT' };
 };
 
 export function HardwareMonitor() {
@@ -27,11 +29,13 @@ export function HardwareMonitor() {
   const enabled = useSettingsStore((s) => s.notificationsEnabled);
   const addAlert = useNotificationStore((s) => s.addHardwareAlert);
   const setConnection = useConnectionStore((s) => s.setLiveHardwareStatus);
+  const setTelemetry = useHardwareTelemetryStore((s) => s.setTelemetry);
+
   useEffect(() => {
     if (!endpoint || endpoint.includes('.local:8443')) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let previous: { one?: Imu; two?: Imu; vibration?: number } = {};
+    let previous: { one?: Imu; two?: Imu; vibration?: number | null } = {};
     let lastSent: Record<string, number> = {};
     let askingPermission = false;
 
@@ -41,7 +45,7 @@ export function HardwareMonitor() {
       lastSent[sensorId] = now;
       const level = classify(delta, vibration, combined);
       const id = 'ERI-' + sensorId + '-' + now;
-      const title = level.color + ' ' + level.label + ' MOVEMENT';
+      const title = level.color + ' ' + level.label;
       const details = sensorId + ' | acceleration change ' + delta.toFixed(3) + ' g' + (vibration ? ' | SW-420 vibration active' : '');
       addAlert({ id, title, message: details, riskLevel: level.risk, timestampIso: timestamp });
       if (enabled && !askingPermission) {
@@ -69,31 +73,27 @@ export function HardwareMonitor() {
         if (stopped) return;
         const one = data.sensor1?.online ? data.sensor1 : undefined;
         const two = data.sensor2?.online ? data.sensor2 : undefined;
-        const connected = data.connected === true && !!one && !!two;
+        const vibrationValue = data.vibration == null ? null : Number(data.vibration);
+        const connected = data.connected === true && (!!one || !!two || vibrationValue !== null);
         setConnection(connected);
-        const now = Date.now();
-        const vibration = Number(data.vibration) === 1;
+        setTelemetry({ connected, sensor1: one ?? null, sensor2: two ?? null, vibration: vibrationValue, updatedAt: data.timestamp ?? new Date().toISOString() });
         const d1 = one && previous.one ? magnitudeDelta(one, previous.one) : 0;
         const d2 = two && previous.two ? magnitudeDelta(two, previous.two) : 0;
-        const anyMpu = d1 >= 0.08 || d2 >= 0.08;
+        const anyMpu = d1 >= MOVEMENT_THRESHOLD_G || d2 >= MOVEMENT_THRESHOLD_G;
+        const vibration = vibrationValue === 1;
         const combined = vibration && anyMpu;
         const stamp = data.timestamp || new Date().toISOString();
-        if (connected && one && previous.one && d1 >= 0.08) {
-          await notify('MPU6050-1', d1, vibration, combined, stamp);
-        }
-        if (connected && two && previous.two && d2 >= 0.08) {
-          await notify('MPU6050-2', d2, vibration, combined, stamp);
-          lastSensorTrigger = now;
-        }
-        if (vibration && previous.vibration !== 1) {
-          await notify('SW-420', 0, true, combined, stamp);
-          lastSensorTrigger = now;
-        }
-        previous = { one, two, vibration: data.vibration };
+        if (one && previous.one && d1 >= MOVEMENT_THRESHOLD_G) await notify('MPU6050-1', d1, vibration, combined, stamp);
+        if (two && previous.two && d2 >= MOVEMENT_THRESHOLD_G) await notify('MPU6050-2', d2, vibration, combined, stamp);
+        if (vibration && previous.vibration !== 1) await notify('SW-420', 0, true, combined, stamp);
+        previous = { one, two, vibration: vibrationValue };
       } catch {
-        if (!stopped) setConnection(false);
+        if (!stopped) {
+          setConnection(false);
+          setTelemetry({ connected: false, sensor1: null, sensor2: null, vibration: null, updatedAt: new Date().toISOString() });
+        }
       }
-      if (!stopped && AppState.currentState === 'active') timer = setTimeout(poll, 500);
+      if (!stopped && AppState.currentState === 'active') timer = setTimeout(poll, 250);
     };
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active' && !timer) void poll();
@@ -101,6 +101,6 @@ export function HardwareMonitor() {
     });
     void poll();
     return () => { stopped = true; if (timer) clearTimeout(timer); subscription.remove(); };
-  }, [endpoint, enabled, addAlert, setConnection]);
+  }, [endpoint, enabled, addAlert, setConnection, setTelemetry]);
   return null;
 }
