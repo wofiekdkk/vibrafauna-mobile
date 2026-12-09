@@ -6,7 +6,6 @@ import { useNotificationStore } from '@/store';
 
 export default function HardwareAlertsScreen() {
   const notifications = useNotificationStore((s) => s.notifications).filter((n) => !n.isDemoAlert);
-  const markAsRead = useNotificationStore((s) => s.markAsRead);
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
