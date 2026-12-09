@@ -4,6 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { useNotificationStore, useSettingsStore } from '@/store';
 import { useConnectionStore } from '@/store/useConnectionStore';
 import { useHardwareTelemetryStore } from '@/store/useHardwareTelemetryStore';
+import { useSensorPlacementStore } from '@/store/useSensorPlacementStore';
 
 type Imu = { online?: boolean; ax: number; ay: number; az: number; gx: number; gy: number; gz: number; temperature: number };
 type SensorPayload = { connected?: boolean; sensor1?: Imu; sensor2?: Imu; vibration?: number | boolean | null; timestamp?: string | null };
@@ -39,6 +40,7 @@ export function HardwareMonitor() {
   const startleResponseEnabled = useSettingsStore((s) => s.startleResponseEnabled);
   const consumeGateTrigger = useSettingsStore((s) => s.consumeGateExitDemoTrigger);
   const addGateAlert = useNotificationStore((s) => s.addHardwareAlert);
+  const positions = useSensorPlacementStore((s) => s.positions);
 
   useEffect(() => {
     if (!endpoint) return;
@@ -93,7 +95,7 @@ export function HardwareMonitor() {
         const combined = vibration && anyMpu;
         const stamp = data.timestamp || new Date().toISOString();
         if (gateDemoArmed) {
-          const gateSensor = d1 >= MOVEMENT_THRESHOLD_G ? 'MPU6050-1' : d2 >= MOVEMENT_THRESHOLD_G ? 'MPU6050-2' : vibration && previous.vibration !== 1 ? 'SW-420' : null;
+          const gateSensor = d1 >= MOVEMENT_THRESHOLD_G && positions.mpu1.z >= 35 ? 'MPU6050-1' : d2 >= MOVEMENT_THRESHOLD_G && positions.mpu2.z >= 35 ? 'MPU6050-2' : vibration && previous.vibration !== 1 && positions.sw420.z >= 35 ? 'SW-420' : null;
           if (gateSensor) {
             const trigger = consumeGateTrigger();
             if (trigger) {
@@ -132,6 +134,6 @@ export function HardwareMonitor() {
     });
     void poll();
     return () => { stopped = true; if (timer) clearTimeout(timer); subscription.remove(); };
-  }, [endpoint, enabled, addAlert, addGateAlert, consumeGateTrigger, gateDemoArmed, startleResponseEnabled, setConnection, setTelemetry]);
+  }, [endpoint, enabled, addAlert, addGateAlert, consumeGateTrigger, gateDemoArmed, startleResponseEnabled, positions, setConnection, setTelemetry]);
   return null;
 }
