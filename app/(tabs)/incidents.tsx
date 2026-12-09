@@ -6,6 +6,8 @@ import { useNotificationStore } from '@/store';
 
 export default function HardwareAlertsScreen() {
   const notifications = useNotificationStore((s) => s.notifications).filter((n) => !n.isDemoAlert);
+  const markAsRead = useNotificationStore((s) => s.markAsRead);
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
@@ -15,7 +17,10 @@ export default function HardwareAlertsScreen() {
       </View>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {notifications.length === 0 ? (
-          <View style={styles.empty}><Text style={styles.emptyTitle}>No movement detected</Text><Text style={styles.emptyText}>Physical sensor alerts will appear here.</Text></View>
+          <View style={styles.empty}>
+            <Text style={styles.emptyTitle}>No movement detected</Text>
+            <Text style={styles.emptyText}>Physical sensor alerts will appear here when the MPU6050 or SW-420 detects activity.</Text>
+          </View>
         ) : notifications.map((item) => {
           const critical = item.riskLevel === 'critical';
           const high = item.riskLevel === 'high';
@@ -46,7 +51,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xxxl, gap: 10 },
   empty: { backgroundColor: Colors.background.card, borderWidth: 1, borderColor: Colors.border.default, borderRadius: Radii.lg, padding: 20, gap: 5 },
   emptyTitle: { color: Colors.text.primary, fontSize: 15, fontWeight: '800' },
-  emptyText: { color: Colors.text.muted, fontSize: 12 },
+  emptyText: { color: Colors.text.muted, fontSize: 12, lineHeight: 18 },
   card: { borderLeftWidth: 4, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: Colors.border.default, gap: 8 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   level: { fontSize: 10, fontWeight: '900', flex: 1, letterSpacing: 0.5 },
