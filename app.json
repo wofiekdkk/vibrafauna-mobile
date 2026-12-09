@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "VibraFauna",
+    "name": "VibraFauna ERI",
     "slug": "vibrafauna-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -10,24 +10,19 @@
     "backgroundColor": "#070D19",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.greenvalleyfarm.vibrafauna",
+      "bundleIdentifier": "com.vibrafauna.eri",
       "buildNumber": "1",
       "config": {
         "usesNonExemptEncryption": false
       },
-      "infoPlist": {
-        "UIBackgroundModes": [
-          "fetch",
-          "remote-notification"
-        ]
-      }
+      "infoPlist": {}
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#070D19"
       },
-      "package": "com.greenvalleyfarm.vibrafauna"
+      "package": "com.vibrafauna.eri"
     },
     "web": {
       "bundler": "metro",
