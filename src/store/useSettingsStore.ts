@@ -39,7 +39,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   notificationsEnabled: true,
   hapticsEnabled: true,
   autoDeterrentArmed: true,
-  backendEndpoint: 'wss://telemetry.vibrafauna.local:8443/v1/stream',
+  backendEndpoint: 'http://192.168.1.100:8000',
   refreshIntervalSec: 5,
   unreadNotificationsCount: 3,
 
@@ -81,7 +81,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           demoMode: parsed.demoMode ?? true,
           notificationsEnabled: parsed.notificationsEnabled ?? true,
           backendEndpoint:
-            parsed.backendEndpoint ?? 'wss://telemetry.vibrafauna.local:8443/v1/stream',
+            parsed.backendEndpoint ?? 'http://192.168.1.100:8000',
         });
       }
     } catch {
