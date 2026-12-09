@@ -5,7 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Colors } from '@/constants';
 import { useConnectionStore, useSettingsStore } from '@/store';
 import { HardwareMonitor } from '@/components/HardwareMonitor';
-import { hydrateSensorPositions, useSensorPlacementStore } from '@/store/useSensorPlacementStore';
+import { hydrateSensorPositions } from '@/store/useSensorPlacementStore';
 
 export default function RootLayout() {
   const hydrateSettings = useSettingsStore((s) => s.hydrateSettings);
@@ -15,11 +15,7 @@ export default function RootLayout() {
   useEffect(() => {
     hydrateSettings();
     void hydrateSensorPositions();
-    return useSensorPlacementStore.subscribe((state, previous) => {
-      if (state.positions !== previous.positions) {
-        // Position changes are persisted by the store; subscription keeps hydration isolated here.
-      }
-    });
+
   }, [hydrateSettings]);
 
   useEffect(() => {
