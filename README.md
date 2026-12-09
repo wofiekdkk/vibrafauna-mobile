@@ -1,59 +1,39 @@
-﻿# VibraFauna Mobile
+# VibraFauna Mobile — ERI Hardware App
 
-Standalone iOS companion application for VibraFauna.
+Expo Go companion app for the VibraFauna ERI prototype. The app displays live readings from two MPU6050 IMUs and one SW-420 vibration module connected to an Arduino Uno, through the FastAPI backend on the laptop.
 
-## Project Structure
+## Hardware and data path
 
-- assets/images: App image assets
-- assets/icons: SVG icons
-- scripts: Development automation
-- app: Expo Router screens
-- components: Reusable UI components
-- constants: Theme and configuration
-- hooks: Custom React hooks
-- services: API integration layer
-- store: Application state
-- types: TypeScript types
-- utils: Helper functions
+- Arduino Uno connected to the laptop over USB.
+- MPU6050 #1 and #2 share I2C (AD0 selects addresses 0x68 and 0x69).
+- SW-420 digital output is connected to Arduino D2.
+- Serial communication uses 115200 baud.
+- Data path: sensors → Arduino Uno → USB serial → FastAPI on laptop → local Wi-Fi → iPhone Expo Go.
 
-## Development
+## App screens
 
-Install dependencies:
+- **Hardware:** live connection state, accelerometer and gyroscope readings for both MPU6050 modules, and SW-420 state.
+- **Alerts:** local movement alert history generated from physical sensor changes. Demo incidents are not shown.
+- **Settings:** laptop backend URL and local notification/haptic preferences.
 
-```powershell
-.\scripts\setup.ps1
-```
+The app polls the backend while in the foreground. Background push notifications are not configured. Thresholds are prototype movement-severity rules, not validated animal identification; the SW-420 is a binary threshold sensor, not a calibrated vibration-intensity meter.
 
-Start application:
+## Start the app on iPhone
+
+Requirements: Node.js/npm, Expo Go, and iPhone and laptop on the same Wi-Fi or phone hotspot.
 
 ```powershell
-.\scripts\start.ps1
+cd D:\vibrafauna-mobile
+git pull origin main
+npm install
+npx expo start -c
 ```
 
-Start with clean cache:
+Scan the QR code in Expo Go. If the old screens remain, fully close Expo Go, stop the Expo terminal with Ctrl+C, then start again using the clean-cache command above and scan the new QR code.
 
-```powershell
-.\scripts\start.ps1 -Clear
-```
+## Start the ERI backend
 
-Start using tunnel:
-
-```powershell
-.\scripts\start.ps1 -Tunnel
-```
-
-Run validation:
-
-```powershell
-.\scripts\check.ps1
-```
-
-
-## Live ERI hardware alerts
-
-The app can poll the ERI FastAPI backend while the app is open/active. In Settings, set the ERI Backend LAN Address to the PC's IPv4 address, for example `http://192.168.1.25:8000`. The example address is not your actual PC address.
-
-On the PC, start the ERI backend bound to the LAN interface:
+Keep Arduino connected by USB and close Arduino IDE Serial Monitor. In a separate PowerShell window:
 
 ```powershell
 cd D:\ERI-Project\backend
@@ -61,22 +41,19 @@ cd D:\ERI-Project\backend
 python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Find the PC IPv4 address with `ipconfig` and use the IPv4 address under the active Wi-Fi adapter. Allow Python/Uvicorn through Windows Defender Firewall on a private network. Keep the phone and PC on the same Wi-Fi. Confirm that opening `http://PC-IP:8000/api/sensors` in the phone browser returns live JSON before testing the app.
+Connect the Arduino to the backend using its COM port at 115200 baud. Find the laptop's current Wi-Fi IPv4 address with `ipconfig`. In the app's Settings, enter:
 
-Install the matching Expo Notifications package for the project's Expo SDK and refresh the lockfile:
+`http://YOUR-LAPTOP-IP:8000`
+
+The last reported laptop address was `172.20.10.5`; use it only if it is still the active Wi-Fi IPv4 address. If it changes, update Settings. Allow Python/Uvicorn through Windows Defender Firewall for Private networks.
+
+Test from iPhone Safari:
+- `http://YOUR-LAPTOP-IP:8000/api/health`
+- `http://YOUR-LAPTOP-IP:8000/api/sensors`
+
+## Validate the app
 
 ```powershell
-npx expo install expo-notifications
-npx expo start -c
+npm run typecheck
+npm run lint
 ```
-
-The app generates local notifications and stores physical events while it is active. Mobile polling is paused by iOS/Android when the app is backgrounded or terminated; guaranteed background alerts require an always-running server-side event processor plus Expo Push token registration and a development/production build. Expo Go foreground testing does not prove background push delivery.
-
-### Alert bands (initial demonstration thresholds)
-
-- Green / low: MPU acceleration-vector change from 0.08 g to below 0.16 g.
-- Yellow / moderate: 0.16 g to below 0.35 g.
-- Red / high: 0.35 g or higher, or SW-420 digital vibration active.
-- Black / critical: 0.65 g or higher, or SW-420 and MPU activity in the same poll.
-
-These are uncalibrated movement-severity rules, not animal identification. The SW-420 is a binary threshold output. Alert cooldowns reduce duplicate notifications; not every raw sensor sample becomes a separate alert.
