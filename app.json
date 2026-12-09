@@ -46,7 +46,8 @@
           "image": "./assets/images/splash-icon.png"
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true
