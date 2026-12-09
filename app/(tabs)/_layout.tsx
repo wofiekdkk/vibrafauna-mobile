@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { Tabs } from 'expo-router';
-import { LayoutDashboard, ShieldAlert, Settings } from 'lucide-react-native';
+import { LayoutDashboard, ShieldAlert, Settings, Activity } from 'lucide-react-native';
 import { Colors, Typography } from '@/constants';
 import { useSettingsStore } from '@/store';
 import { triggerLightHaptic } from '@/utils/haptics';
@@ -17,9 +17,9 @@ export default function TabsLayout() {
       tabBarLabelStyle: styles.tabBarLabel,
     }}>
       <Tabs.Screen name="index" options={{ title: 'Hardware', tabBarIcon: ({ color, size }) => <LayoutDashboard size={size} color={color} /> }} />
+      <Tabs.Screen name="monitor" options={{ title: 'Monitor', tabBarIcon: ({ color, size }) => <Activity size={size} color={color} /> }} />
       <Tabs.Screen name="incidents" options={{ title: 'Alerts', tabBarIcon: ({ color, size }) => <ShieldAlert size={size} color={color} /> }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: ({ color, size }) => <Settings size={size} color={color} /> }} />
-      <Tabs.Screen name="monitor" options={{ href: null }} />
       <Tabs.Screen name="cameras" options={{ href: null }} />
     </Tabs>
   );
