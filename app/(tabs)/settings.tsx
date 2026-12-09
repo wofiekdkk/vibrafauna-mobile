@@ -1,219 +1,63 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  AppHeader,
-  SectionHeader,
-  StatusIndicator,
-} from '@/components';
-import { Colors, Radii, Spacing, Typography } from '@/constants';
-import { useConnectionStore, useIncidentStore, useSettingsStore } from '@/store';
+import { useSettingsStore } from '@/store';
 
-export default function SettingsPlaceholderScreen() {
-  const farmName = useSettingsStore((s) => s.farmName);
-  const demoMode = useSettingsStore((s) => s.demoMode);
+export default function SettingsScreen() {
+  const endpoint = useSettingsStore((s) => s.backendEndpoint);
+  const setEndpoint = useSettingsStore((s) => s.setBackendEndpoint);
   const notificationsEnabled = useSettingsStore((s) => s.notificationsEnabled);
-  const hapticsEnabled = useSettingsStore((s) => s.hapticsEnabled);
-  const autoDeterrentArmed = useSettingsStore((s) => s.autoDeterrentArmed);
-  const backendEndpoint = useSettingsStore((s) => s.backendEndpoint);
-  const setBackendEndpoint = useSettingsStore((s) => s.setBackendEndpoint);
-  const setDemoMode = useSettingsStore((s) => s.setDemoMode);
   const toggleNotifications = useSettingsStore((s) => s.toggleNotifications);
+  const hapticsEnabled = useSettingsStore((s) => s.hapticsEnabled);
   const toggleHaptics = useSettingsStore((s) => s.toggleHaptics);
-  const toggleAutoDeterrent = useSettingsStore((s) => s.toggleAutoDeterrent);
-
-  const connectionStatus = useConnectionStore((s) => s.connectionStatus);
-  const gatewayVersion = useConnectionStore((s) => s.gatewayVersion);
-  const resetDemoData = useIncidentStore((s) => s.resetDemoData);
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <AppHeader
-        farmName={farmName}
-        subtitle="System Configuration & Telemetry Mode"
-        demoMode={demoMode}
-        connectionStatus={connectionStatus}
-      />
+    <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <SectionHeader
-          title="Telemetry & Connectivity Mode"
-          subtitle="Toggle between standalone Demo Mode and Live Hardware Gateway"
-        />
-
+        <Text style={styles.brand}>VIBRAFAUNA · ERI</Text>
+        <Text style={styles.title}>Settings</Text>
+        <Text style={styles.subtitle}>Connect this app to the Arduino gateway running on your laptop.</Text>
         <View style={styles.card}>
-          <View style={styles.row}>
-            <View style={styles.rowText}>
-              <Text style={styles.rowTitle}>Demo Telemetry Mode</Text>
-              <Text style={styles.rowSubtitle}>
-                Simulate Green Valley Farm sensors & incidents locally
-              </Text>
-            </View>
-            <Switch
-              value={demoMode}
-              onValueChange={setDemoMode}
-              trackColor={{
-                false: Colors.background.subtle,
-                true: Colors.brand.emeraldMuted,
-              }}
-            />
-          </View>
-
-          <View style={styles.divider} />
-
-          <StatusIndicator
-            variant="connection"
-            connectionStatus={connectionStatus}
-            sublabel={`Endpoint: ${backendEndpoint}`}
-          />
-          <Text style={styles.metaText}>Gateway Runtime: {gatewayVersion}</Text>
+          <Text style={styles.heading}>BACKEND CONNECTION</Text>
+          <Text style={styles.label}>Laptop backend URL</Text>
+          <TextInput value={endpoint} onChangeText={setEndpoint} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="http://172.20.10.5:8000" placeholderTextColor="#82939A" style={styles.input} />
+          <Text style={styles.help}>Use the laptop's current Wi-Fi IPv4 address followed by :8000. The iPhone and laptop must be on the same Wi-Fi or hotspot. Changes save automatically.</Text>
         </View>
-
         <View style={styles.card}>
-          <Text style={styles.rowTitle}>ERI Backend LAN Address</Text>
-          <Text style={styles.rowSubtitle}>Enter your PC IPv4 address and port 8000. Phone and PC must use the same Wi-Fi.</Text>
-          <TextInput
-            value={backendEndpoint}
-            onChangeText={setBackendEndpoint}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            placeholder="http://192.168.1.10:8000"
-            placeholderTextColor={Colors.text.muted}
-            style={styles.endpointInput}
-          />
-        </View>
-
-        <SectionHeader
-          title="Operator Preferences"
-          subtitle="iPhone alerts, haptics & automated deterrents"
-          style={{ marginTop: Spacing.md }}
-        />
-
-        <View style={styles.card}>
+          <Text style={styles.heading}>ALERT PREFERENCES</Text>
           <View style={styles.row}>
-            <View style={styles.rowText}>
-              <Text style={styles.rowTitle}>Push Alert Notifications</Text>
-              <Text style={styles.rowSubtitle}>Immediate high-risk intrusion alerts</Text>
-            </View>
-            <Switch
-              value={notificationsEnabled}
-              onValueChange={toggleNotifications}
-              trackColor={{
-                false: Colors.background.subtle,
-                true: Colors.brand.emeraldMuted,
-              }}
-            />
+            <View style={styles.copy}><Text style={styles.label}>Local notifications</Text><Text style={styles.help}>Show sensor movement alerts while VibraFauna is open.</Text></View>
+            <Switch value={notificationsEnabled} onValueChange={toggleNotifications} />
           </View>
-
-          <View style={styles.divider} />
-
+          <View style={styles.separator} />
           <View style={styles.row}>
-            <View style={styles.rowText}>
-              <Text style={styles.rowTitle}>Tactile Haptic Feedback</Text>
-              <Text style={styles.rowSubtitle}>
-                iOS Taptic Engine confirmation on actions
-              </Text>
-            </View>
-            <Switch
-              value={hapticsEnabled}
-              onValueChange={toggleHaptics}
-              trackColor={{
-                false: Colors.background.subtle,
-                true: Colors.brand.emeraldMuted,
-              }}
-            />
-          </View>
-
-          <View style={styles.divider} />
-
-          <View style={styles.row}>
-            <View style={styles.rowText}>
-              <Text style={styles.rowTitle}>Automated Ultrasonic Deterrents</Text>
-              <Text style={styles.rowSubtitle}>
-                Auto-arm perimeter beacons on high-risk boar or predator lock
-              </Text>
-            </View>
-            <Switch
-              value={autoDeterrentArmed}
-              onValueChange={toggleAutoDeterrent}
-              trackColor={{
-                false: Colors.background.subtle,
-                true: Colors.brand.emeraldMuted,
-              }}
-            />
+            <View style={styles.copy}><Text style={styles.label}>Haptic feedback</Text><Text style={styles.help}>Enable supported tactile feedback.</Text></View>
+            <Switch value={hapticsEnabled} onValueChange={toggleHaptics} />
           </View>
         </View>
-
-        <Pressable
-          onPress={resetDemoData}
-          style={({ pressed }) => [styles.resetButton, pressed && { opacity: 0.85 }]}
-        >
-          <Text style={styles.resetButtonText}>
-            Restore Default Green Valley Farm Demo State
-          </Text>
-        </Pressable>
+        <View style={styles.info}>
+          <Text style={styles.infoTitle}>Hardware connected through laptop</Text>
+          <Text style={styles.help}>Arduino Uno over USB → FastAPI backend → Wi-Fi → iPhone. Keep the backend terminal running while testing.</Text>
+          <Text style={styles.help}>Live polling and local alerts work while the app is in the foreground. Background push alerts are not configured yet.</Text>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
-
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: Colors.background.primary,
-  },
-  content: {
-    padding: Spacing.md,
-    paddingBottom: Spacing.xxxl,
-  },
-  card: {
-    backgroundColor: Colors.background.card,
-    borderRadius: Radii.lg,
-    padding: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.border.default,
-    gap: Spacing.sm,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.md,
-  },
-  rowText: {
-    flex: 1,
-  },
-  rowTitle: {
-    fontSize: Typography.size.md,
-    fontWeight: Typography.weight.semibold,
-    color: Colors.text.primary,
-  },
-  rowSubtitle: {
-    fontSize: Typography.size.xs,
-    color: Colors.text.secondary,
-    marginTop: 2,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: Colors.border.subtle,
-  },
-  endpointInput: { backgroundColor: Colors.background.secondary, color: Colors.text.primary, borderWidth: 1, borderColor: Colors.border.default, borderRadius: Radii.md, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13 },
-  metaText: {
-    fontSize: 11,
-    color: Colors.text.muted,
-  },
-  resetButton: {
-    marginTop: Spacing.lg,
-    backgroundColor: Colors.background.cardElevated,
-    borderWidth: 1,
-    borderColor: Colors.border.emerald,
-    borderRadius: Radii.md,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  resetButtonText: {
-    fontSize: Typography.size.sm,
-    fontWeight: Typography.weight.bold,
-    color: Colors.brand.emeraldBright,
-  },
+  safe: { flex: 1, backgroundColor: '#071411' },
+  content: { padding: 22, paddingBottom: 48, gap: 16 },
+  brand: { color: '#5EEAD4', fontSize: 11, fontWeight: '900', letterSpacing: 2 },
+  title: { color: '#F1F5F4', fontSize: 28, fontWeight: '800', marginTop: 4 },
+  subtitle: { color: '#9AACA7', fontSize: 13, lineHeight: 19 },
+  card: { backgroundColor: '#10221D', borderColor: '#244239', borderWidth: 1, borderRadius: 18, padding: 16, gap: 12 },
+  heading: { color: '#5EEAD4', fontSize: 10, fontWeight: '900', letterSpacing: 1.3 },
+  label: { color: '#F1F5F4', fontSize: 14, fontWeight: '700' },
+  input: { backgroundColor: '#071A15', borderColor: '#31564A', borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, color: '#F1F5F4', fontSize: 14 },
+  help: { color: '#9AACA7', fontSize: 11, lineHeight: 17, flex: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  copy: { flex: 1, gap: 4 },
+  separator: { height: 1, backgroundColor: '#244239' },
+  info: { backgroundColor: '#0C211B', borderColor: '#245344', borderWidth: 1, borderRadius: 16, padding: 15, gap: 8 },
+  infoTitle: { color: '#5EEAD4', fontSize: 13, fontWeight: '800' },
 });
