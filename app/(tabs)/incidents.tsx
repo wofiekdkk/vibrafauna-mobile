@@ -2,12 +2,14 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radii } from '@/constants';
+import { useSensorPlacementStore } from '@/store/useSensorPlacementStore';
 import { useNotificationStore } from '@/store';
 
 export default function HardwareAlertsScreen() {
   const notifications = useNotificationStore((s) => s.notifications).filter((n) => !n.isDemoAlert);
   const markAsRead = useNotificationStore((s) => s.markAsRead);
   const addHardwareAlert = useNotificationStore((s) => s.addHardwareAlert);
+  const exitedCowIds = useSensorPlacementStore((s) => s.exitedCowIds);
 
   const sendTestAlert = () => {
     const now = new Date().toISOString();
@@ -31,6 +33,7 @@ export default function HardwareAlertsScreen() {
         </Pressable>
       </View>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {exitedCowIds.length > 0 ? <View style={styles.card}><View style={styles.row}><Text style={styles.level}>SIMULATED SOUTH-GATE EXITS</Text><Text style={styles.time}>{exitedCowIds.length} virtual</Text></View><Text style={styles.message}>Virtual cow IDs recorded as exited: {exitedCowIds.join(', ')}. These are simulator records, not proof of real animal crossings.</Text></View> : null}
         {notifications.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>No movement detected</Text>
