@@ -26,51 +26,49 @@ export interface SettingsState {
 async function saveSecureSetting(payload: Partial<SettingsState>): Promise<void> {
   if (Platform.OS === 'web') return;
   try {
-    await SecureStore.setItemAsync(SETTINGS_STORAGE_KEY, JSON.stringify(payload));
+    const current = await SecureStore.getItemAsync(SETTINGS_STORAGE_KEY);
+    const previous = current ? JSON.parse(current) as Partial<SettingsState> : {};
+    await SecureStore.setItemAsync(SETTINGS_STORAGE_KEY, JSON.stringify({ ...previous, ...payload }));
   } catch {
-    // Non-blocking fallback
+    // Keep the current in-memory value if secure storage is unavailable.
   }
 }
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
-  farmName: 'Green Valley Farm',
-  farmCode: 'GVF-SONOMA-01',
-  demoMode: true,
+  farmName: 'VibraFauna Field Unit',
+  farmCode: 'ERI-16',
+  demoMode: false,
   notificationsEnabled: true,
   hapticsEnabled: true,
-  autoDeterrentArmed: true,
-  backendEndpoint: 'http://192.168.1.100:8000',
-  refreshIntervalSec: 5,
-  unreadNotificationsCount: 3,
+  autoDeterrentArmed: false,
+  backendEndpoint: 'http://172.20.10.5:8000',
+  refreshIntervalSec: 1,
+  unreadNotificationsCount: 0,
 
   setDemoMode: (enabled: boolean) => {
     set({ demoMode: enabled });
-    saveSecureSetting({ demoMode: enabled, backendEndpoint: get().backendEndpoint });
+    void saveSecureSetting({ demoMode: enabled });
   },
-
   toggleNotifications: () => {
     const next = !get().notificationsEnabled;
     set({ notificationsEnabled: next });
-    saveSecureSetting({ demoMode: get().demoMode, notificationsEnabled: next });
+    void saveSecureSetting({ notificationsEnabled: next });
   },
-
   toggleHaptics: () => {
-    set({ hapticsEnabled: !get().hapticsEnabled });
+    const next = !get().hapticsEnabled;
+    set({ hapticsEnabled: next });
+    void saveSecureSetting({ hapticsEnabled: next });
   },
-
   toggleAutoDeterrent: () => {
-    set({ autoDeterrentArmed: !get().autoDeterrentArmed });
+    const next = !get().autoDeterrentArmed;
+    set({ autoDeterrentArmed: next });
+    void saveSecureSetting({ autoDeterrentArmed: next });
   },
-
   setBackendEndpoint: (url: string) => {
     set({ backendEndpoint: url });
-    saveSecureSetting({ demoMode: get().demoMode, backendEndpoint: url });
+    void saveSecureSetting({ backendEndpoint: url });
   },
-
-  clearUnreadNotifications: () => {
-    set({ unreadNotificationsCount: 0 });
-  },
-
+  clearUnreadNotifications: () => set({ unreadNotificationsCount: 0 }),
   hydrateSettings: async () => {
     if (Platform.OS === 'web') return;
     try {
@@ -78,14 +76,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<SettingsState>;
         set({
-          demoMode: parsed.demoMode ?? true,
+          demoMode: parsed.demoMode ?? false,
           notificationsEnabled: parsed.notificationsEnabled ?? true,
-          backendEndpoint:
-            parsed.backendEndpoint ?? 'http://192.168.1.100:8000',
+          hapticsEnabled: parsed.hapticsEnabled ?? true,
+          autoDeterrentArmed: parsed.autoDeterrentArmed ?? false,
+          backendEndpoint: parsed.backendEndpoint ?? 'http://172.20.10.5:8000',
         });
       }
     } catch {
-      // Keep default state
+      // Use defaults if secure storage cannot be read.
     }
   },
 }));
