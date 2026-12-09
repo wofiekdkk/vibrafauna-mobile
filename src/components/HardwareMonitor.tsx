@@ -77,7 +77,7 @@ export function HardwareMonitor() {
         const d1 = one && previous.one ? magnitudeDelta(one, previous.one) : 0;
         const d2 = two && previous.two ? magnitudeDelta(two, previous.two) : 0;
         const anyMpu = d1 >= 0.08 || d2 >= 0.08;
-        const combined = vibration && now - lastSensorTrigger < 2500 && anyMpu;
+        const combined = vibration && anyMpu;
         const stamp = data.timestamp || new Date().toISOString();
         if (connected && one && previous.one && d1 >= 0.08) {
           await notify('MPU6050-1', d1, vibration, combined, stamp);
